@@ -335,32 +335,46 @@ auth:
   # Anthropic API key (OPTIONAL). Empty → omitted; the tenant can `claude login`
   # interactively via the console TUI (persisted on the od-home PVC).
   anthropicApiKey: ""
-  # OpenRouter API key (OPTIONAL) for the in-container OpenCode runtime — a
+  # OpenRouter API key (OPTIONAL) for the in-container Pi and OpenCode runtimes — a
   # server-side key shared by every browser session of this instance. BYOK keys
   # typed in the web UI stay in the browser and are unaffected. Empty → omitted.
   openrouterApiKey: ""
 
-# ── Out-of-the-box agent + OpenCode model (#1437 / #1438) ─────────────────────
+# ── Out-of-the-box agent + default models (#1437 / #1438) ─────────────────────
 # An `agent-defaults` initContainer (daemon image, uid 1001) runs files/agent-defaults.py
 # on every pod start, before the daemon. It sees only whether the API keys are SET (never
 # prints or stores them). Details and the exact ownership rules: the script's header.
 #   * OpenCode's "Default (CLI config)" model is pinned in ~/.config/opencode/opencode.jsonc
 #     (chart-managed while the tenant has not edited it; only with an OpenRouter key).
+#   * Pi's startup model is pinned in ~/.pi/agent/settings.json (0.5.11): only the keys
+#     defaultProvider + defaultModel, while neither the tenant nor Pi's own /model has
+#     set them, and only when the key of that provider is configured.
 #   * The shared default agent in /app/.od/app-config.json: claude when Claude can run
-#     (Anthropic key, or a `claude login`), else opencode when an OpenRouter key is set.
+#     (Anthropic key, or a `claude login`), else pi when Pi can run (OpenRouter key, or a
+#     Pi login on od-home). Up to 0.5.10 the second choice was opencode.
 #     Replaced only when unset, "amr" (OpenDesign Cloud, not installed), an unusable
 #     "claude", or still the value the chart set last time — a tenant's own pick is kept.
 #     A fresh instance also skips upstream's first-run page (its main button is the
 #     OpenDesign Cloud sign-up).
 agentDefaults:
   enabled: true
-  # auto | claude | opencode | keep (never touch app-config.json).
+  # auto | claude | pi | opencode | keep (never touch app-config.json).
+  # auto: claude when it can run (Anthropic key or a `claude login`), else pi when it can
+  # run (OpenRouter key or a Pi login). Up to 0.5.10 auto chose opencode instead of pi; a
+  # default the chart had set to opencode moves to pi on the next start, an opencode the
+  # tenant picked is kept. `defaultAgent: opencode` restores the old choice per service.
   defaultAgent: auto
   # OpenCode model id (provider/model). Must support tool calls (OpenCode always sends
   # tools). The tenant can still pick any model per run in the UI, or edit the file.
   # The platform may override it per service. "" → no pin (OpenCode picks by name — the
   # failure mode of #1438).
   opencodeModel: "openrouter/openai/gpt-5-mini"
+  # Pi's startup model as provider/model ("Default (CLI config)" for Pi; 0.5.11). Written to
+  # ~/.pi/agent/settings.json as defaultProvider + defaultModel, only while the tenant (or
+  # Pi's own /model) has not set those two keys, and only when the provider's key is
+  # configured. Must support tool calls. "" → no pin (Pi then starts on the default its
+  # own release carries for the provider, which changes between Pi releases).
+  piModel: "openrouter/openai/gpt-5-mini"
   resources:
     requests:
       cpu: 10m

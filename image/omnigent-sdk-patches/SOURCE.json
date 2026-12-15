@@ -1,6 +1,6 @@
 {
   "repository": "https://github.com/WOOWTECH/opendesign-omnigent",
-  "commit": "05b23f5a5259d4f2c22e5c6e3eb92ce9103ed34a",
+  "commit": "359b82a05fad7864c49f7ef8540919a2bf8a70da",
   "path": "deploy/omnigent/sdk-patches",
   "files": {
     "apply.py": "5bca4dff467dc122557993e8c35d30ea8025aa2e13c88590a70705a4fd3a5e4e",

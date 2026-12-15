@@ -2,9 +2,9 @@
 
 This repository is a **read-only mirror** of the OpenDesign cloud service that
 runs on the WOOW PaaS platform. The source of truth is the internal Gitea
-(`git-prod.woowtech.io`). Changes land there first, go through that repo's
-review and prod approval gates, and are then synced here with
-[`scripts/sync-from-gitea.sh`](scripts/sync-from-gitea.sh).
+(`git-prod.woowtech.io`). [`scripts/sync-from-gitea.sh`](scripts/sync-from-gitea.sh)
+copies the reviewed source trees. Gitea publishes charts from main and promotes
+images after manual approval. The sync time below records the source copy.
 
 **Do not edit `image/`, `console/` or `chart/` here** — the next sync
 overwrites them. Open the change against the Gitea repository instead.
@@ -14,18 +14,34 @@ overwrites them. Open the change against the Gitea repository instead.
 <!-- BEGIN GENERATED: scripts/sync-from-gitea.sh -->
 | Mirror path | Source repository | Source path | Commit |
 |---|---|---|---|
-| `image/` | `woow-paas/paas-odoo-ci` | `open-design/` | `3c10340e17e3d6429d2a0313710250a9770fbee0` |
-| `console/` | `woow-paas/paas-odoo-ci` | `open-design-console/` | `3c10340e17e3d6429d2a0313710250a9770fbee0` |
-| `chart/` | `woow-paas/woow-paas-charts` | `charts/open-design/` | `e697593939911b904ec060c2ca9b800b092cf102` |
+| `image/` | `woow-paas/paas-odoo-ci` | `open-design/` | `1fe18c675bcbcac30e3843837e4a6d17eaad1593` |
+| `console/` | `woow-paas/paas-odoo-ci` | `open-design-console/` | `1fe18c675bcbcac30e3843837e4a6d17eaad1593` |
+| `chart/` | `woow-paas/woow-paas-charts` | `charts/open-design/` | `edffe66830418edabddaa29345e772b674f73aeb` |
 
-Chart `0.5.10` / OpenDesign `0.24.1` — synced 2026-11-28 00:35 UTC.
+Chart `0.5.11` / OpenDesign `0.24.1` — synced 2026-12-15 09:14 UTC.
 <!-- END GENERATED -->
+
+## Approved images for 20261215.0913
+
+Factory build `60138` used [`woow-od-v0.24.1-w2.13`](image/od-source.env)
+at `359b82a05fad7864c49f7ef8540919a2bf8a70da`. After approval on
+`paas-odoo-ci` issue #989, run `60205` promoted both images and verified
+the public GHCR copy of the core.
+
+| Artifact | SHA-256 digest |
+|---|---|
+| [Mirror CI core](.github/workflows/ci.yml) · `ghcr.io/woowtech/open-design-core:20261215.0913` | `sha256:3c74066d3f2d33674a90447eff4a890b10d3b514d6b356b3b6426afe9eb88ee7` |
+| PaaS shell · `open-design:20261215.0913` | `sha256:8d3a2b1eb4ff40cc0b62b61e7e7956129dfea1841f358a754abda2a07ce9e2ff` |
+
+The [vendored manifest](image/paseo-runtime/SOURCE.json) and
+[package](image/paseo-runtime/package.json) identify Agent Connect **0.3.1**.
+The factory image guide still describes 0.3.0 in its Paseo packaging section.
 
 ## What each directory is
 
 | Directory | What it builds | Where it runs |
 |---|---|---|
-| `image/` | OpenDesign daemon image: upstream `ghcr.io/nexu-io/od` + Claude Code + OpenCode, with a build-time version contract | `jcr-prod.woowtech.io/woow-paas-docker-local/open-design` (private) |
+| `image/` | PaaS daemon shell on the Woow OpenDesign core with Pi for BYOK and an OpenCode fallback | `jcr-prod.woowtech.io/woow-paas-docker-local/open-design` (private) |
 | `console/` | Console image: Flask dashboard + ttyd web terminal that `kubectl exec`s into the daemon pod | `jcr-prod.woowtech.io/woow-paas-docker-local/open-design-console` (private) |
 | `chart/` | Helm chart installed per tenant by the PaaS operator | `oci://jcr-prod.woowtech.io/woow-paas-docker-local/open-design` |
 

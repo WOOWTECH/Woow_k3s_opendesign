@@ -6,6 +6,7 @@ import io
 import json
 import os
 from pathlib import Path
+import shutil
 import signal
 import subprocess
 import sys
@@ -97,6 +98,19 @@ class ChartTests(unittest.TestCase):
             console_template.write_text(console_source.replace(port, port +
                 '    const TTYD_BASE_PATH = {{ default "" .Values.console.externalPath | trimSuffix "/" | toJson }};\n', 1)
                 .replace(old_url, "frame.src = loc.protocol + '//' + loc.hostname + ':' + TTYD_PORT + TTYD_BASE_PATH + '/';", 1))
+            # 0.5.11 makes Pi the default agent beside Claude (test-agent-defaults.sh).
+            # Paseo takes no part in it: the start-up script changes, and the init
+            # container that runs it gets the model to pin for Pi.
+            shutil.copyfile(CHART / "files/agent-defaults.py",
+                            Path(folder) / "charts/open-design/files/agent-defaults.py")
+            statefulset_template = Path(folder) / "charts/open-design/templates/statefulset.yaml"
+            statefulset_source = statefulset_template.read_text()
+            opencode_model = ("            - name: OD_OPENCODE_MODEL\n"
+                              '              value: {{ include "open-design.opencodeModel" . | quote }}\n')
+            self.assertEqual(statefulset_source.count(opencode_model), 1)
+            statefulset_template.write_text(statefulset_source.replace(opencode_model, opencode_model +
+                "            - name: OD_PI_MODEL\n"
+                '              value: "openrouter/openai/gpt-5-mini"\n', 1))
             baseline = documents(render(Path(folder) / "charts/open-design",
                                         **{"mcp.enabled": True, "console.enabled": True}))
             self.assertEqual(self.disabled, baseline)

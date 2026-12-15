@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.3.0 — Pi for BYOK (2026-12-15)
+
+- Sync the PaaS shell and core build files to the w2.13 fork. The web composer checks for missing agent data before first send. The public BYOK agent ID remains unchanged.
+- Chart 0.5.11 prefers Pi after Claude Code when choosing a managed agent automatically. It preserves tenant selections and supports a separate OpenCode fallback for BYOK.
+- Test both engines offline and check that a Helm override rolls the daemon. Agent Connect stays at 0.3.1 and the console is unchanged.
+
 ## 3.2.1 — resync (2026-11-28)
 
 - `image/` → **Agent Connect 0.3.1** (build only). `node-pty` is now compiled for musl against the Node headers that

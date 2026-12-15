@@ -207,10 +207,10 @@ spec:
               mountPath: {{ .Values.persistence.home.mountPath }}
       {{- end }}
       {{- if $agentDefaults }}
-        # Out-of-the-box agent (#1437 / #1438): pin OpenCode's default model and choose the
-        # shared default agent from the keys that are SET (claude with an Anthropic key or
-        # a `claude login`, else opencode with an OpenRouter key). Tenant edits always win;
-        # rules in files/agent-defaults.py. Best effort: it always exits 0.
+        # Out-of-the-box agent (#1437 / #1438): pin the default model of OpenCode and of Pi and
+        # choose the shared default agent from what can run (claude with an Anthropic key or a
+        # `claude login`, else pi with an OpenRouter key or a Pi login). Tenant edits always
+        # win; rules in files/agent-defaults.py. Best effort: it always exits 0.
         - name: agent-defaults
           image: {{ $daemonImage | quote }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
@@ -226,6 +226,8 @@ spec:
               value: {{ include "open-design.agentDefaultAgent" . | quote }}
             - name: OD_OPENCODE_MODEL
               value: {{ include "open-design.opencodeModel" . | quote }}
+            - name: OD_PI_MODEL
+              value: {{ include "open-design.piModel" . | quote }}
             # Only whether they are set is used; never printed or stored.
             - name: ANTHROPIC_API_KEY
               valueFrom:
@@ -394,7 +396,7 @@ spec:
                   name: {{ include "open-design.secretName" . }}
                   key: ANTHROPIC_API_KEY
                   optional: true
-            # Server-side OpenRouter key for the in-container OpenCode runtime
+            # Server-side OpenRouter key for the in-container Pi and OpenCode runtimes
             # (BYOK keys typed in the web UI stay in the browser and never
             # reach here). Optional: absent key → env unset.
             - name: OPENROUTER_API_KEY

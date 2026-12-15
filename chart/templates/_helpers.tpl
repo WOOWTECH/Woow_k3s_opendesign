@@ -393,7 +393,7 @@ Prints "" when no rule should be rendered.
 {{- $a := .Values.agentDefaults | default dict -}}
 {{- $d := ($a.defaultAgent | default "auto") | toString -}}
 {{- if not (regexMatch "^(auto|keep|[a-z][a-z0-9-]{0,31})$" $d) -}}
-{{- fail (printf "agentDefaults.defaultAgent %q must be auto, keep or an agent id (claude, opencode, …)" $d) -}}
+{{- fail (printf "agentDefaults.defaultAgent %q must be auto, keep or an agent id (claude, pi, opencode, …)" $d) -}}
 {{- end -}}
 {{- $d -}}
 {{- end -}}
@@ -403,6 +403,19 @@ Prints "" when no rule should be rendered.
 {{- $m := (ternary $a.opencodeModel "openrouter/openai/gpt-5-mini" (hasKey $a "opencodeModel")) | default "" | toString | trim -}}
 {{- if and $m (not (regexMatch "^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._/:@-]*$" $m)) -}}
 {{- fail (printf "agentDefaults.opencodeModel %q must be an OpenCode model id provider/model (e.g. openrouter/openai/gpt-5-mini)" $m) -}}
+{{- end -}}
+{{- $m -}}
+{{- end -}}
+
+{{/* Pi's startup model as provider/model (0.5.11). A --reuse-values upgrade from a chart
+     without the key gets the default; "" turns the pin off. The model part may start with
+     "~" or "@": Pi's catalogue has such ids (OpenRouter's ~vendor/…-latest aliases,
+     Cloudflare's @cf/…). */}}
+{{- define "open-design.piModel" -}}
+{{- $a := .Values.agentDefaults | default dict -}}
+{{- $m := (ternary $a.piModel "openrouter/openai/gpt-5-mini" (hasKey $a "piModel")) | default "" | toString | trim -}}
+{{- if and $m (not (regexMatch "^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9~@][A-Za-z0-9._/:@~-]*$" $m)) -}}
+{{- fail (printf "agentDefaults.piModel %q must be a Pi model as provider/model (e.g. openrouter/openai/gpt-5-mini)" $m) -}}
 {{- end -}}
 {{- $m -}}
 {{- end -}}

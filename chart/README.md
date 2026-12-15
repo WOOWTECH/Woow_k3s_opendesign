@@ -3,6 +3,15 @@
 OpenDesign cloud service chart（daemon + console）。per-instance、ClusterIP、雙 RWO PVC、OCI 發布，
 由 paas-operator 部署到 `paas-ws-*` 租戶 namespace。
 
+## 0.5.11：預設代理由 OpenCode 換成 Pi
+
+- `agentDefaults.defaultAgent: auto` 的順序改成：Claude 能用就選 Claude，否則 Pi 能用（有 OpenRouter 金鑰，或 od-home 上有 Pi 登入）就選 Pi。0.5.10 以前第二順位是 OpenCode。
+- 在只有 OpenRouter 金鑰的服務上，chart 之前設的 OpenCode 會在下次啟動時換成 Pi。要讓 chart 繼續選 OpenCode，可設 `agentDefaults.defaultAgent: opencode`。
+- chart 只追蹤自己寫入的代理。若租戶在升級前已自行選用 Pi，即使當下 `auto` 也會選 Pi，日後新增 Anthropic 金鑰或清除 OpenRouter 金鑰時仍會保留 Pi。若原本是 chart 選的 Pi，則會隨金鑰和登入狀態調整。
+- 升級時會沿用 `.woow-agent-defaults.json` 的紀錄。若舊版已把租戶選擇記為 chart 設定，且目前的 `agentId` 仍與紀錄相同，啟動腳本無法還原原始選擇者，會繼續由 chart 管理。
+- 新增 `agentDefaults.piModel`（預設 `openrouter/openai/gpt-5-mini`）：寫進 `~/.pi/agent/settings.json` 的 `defaultProvider`／`defaultModel`，只動這兩個欄位、租戶或 Pi 自己的 `/model` 設過就不動。不釘的話 Pi 會用它那一版內建的預設模型，而那個預設每一版都可能不同。
+- OpenCode 仍在映像裡、仍可在介面上選用，`agentDefaults.opencodeModel` 照舊。更新既有模型釘選時，Pi 比對上次寫入的兩個欄位，OpenCode 比對上次寫入的 `opencode.jsonc` 整檔雜湊。沒有對應紀錄時，即使模型和 chart 預設值相同，也會保留租戶的釘選。
+
 ## 0.5.8：選用 Paseo 原生 launcher
 
 - `paseo.enabled` 預設關閉；啟用後在 daemon 容器內監督 Paseo app，與 stdio MCP 共用程序命名空間及既有 PVC。
@@ -315,7 +324,7 @@ server 仍須個別核准網路規則；插件安裝不會擴大 chart 的網路
 | `runsPrune.*` | （0.5.1）`prune-runs` initContainer（預設開，`dryRun` 只記錄不刪）：daemon 不會刪的 run 紀錄（`/app/.od/runs/<id>/state.json`，含使用者提示詞）在專案已不存在時，於下次啟動前清掉。只在「專案不在資料庫（`projects`／`workspace_projects`）**且** `projects/<id>` 目錄不存在」時刪；任何疑問（無資料庫、讀不到表、無 projectId、非一般目錄名、symlink）一律不動；只印數量。專案在 pod 運行中被刪時，紀錄仍可讀到下次啟動——根治要靠上游 daemon（刪專案連帶清 run）。 |
 | `securityContext` | daemon 容器（含 agent-defaults／prune-runs init 容器）安全設定；預設加固值（uid 1001、非 root、drop ALL、禁提權、RuntimeDefault）逐 key 被覆寫，明確給值者優先，`false` 也算（0.5.5 起；之前 sprig merge 會忽略 `false`）。 |
 | `networkPolicy.omnigentEgress` | daemon pod → 同 namespace Omnigent server pod（`podLabels`、`ports`，預設 `app.kubernetes.io/name: omnigent`＋`component: server`、8000；`serverUrl` 是叢集內網址時再釘 instance）。 |
-| `agentDefaults.*` | 開箱可用的預設代理（#1437／#1438）：`defaultAgent`（`auto`＝有 Anthropic key 或 `claude login` → claude，否則有 OpenRouter key → opencode；`keep`＝不動）、`opencodeModel`（OpenCode「Default (CLI config)」釘的模型，預設 `openrouter/openai/gpt-5-mini`，必須支援 tool call；平台可逐服務覆寫）。`agent-defaults` initContainer 每次啟動執行 `files/agent-defaults.py`：只看 key **有沒有設**、不印不存；租戶自己選的代理、自己改過的 `opencode.jsonc` 永不覆蓋；未設定、`amr`（OpenDesign Cloud，本服務沒裝）、沒登入的 `claude`、或仍是 chart 上次設的值才換；全新服務同時略過上游首次引導頁（主按鈕是 OpenDesign Cloud 註冊）。 |
+| `agentDefaults.*` | 開箱可用的預設代理（#1437／#1438）：`defaultAgent`（`auto`＝有 Anthropic key 或 `claude login` → claude，否則有 OpenRouter key 或 Pi 登入 → pi（0.5.10 以前是 opencode）；`keep`＝不動；也可直接填 `claude`／`pi`／`opencode`）、`opencodeModel`（OpenCode「Default (CLI config)」釘的模型，預設 `openrouter/openai/gpt-5-mini`，必須支援 tool call；平台可逐服務覆寫）、`piModel`（0.5.11：Pi「Default (CLI config)」釘的模型，格式 `provider/model`，預設同上；寫進 `~/.pi/agent/settings.json` 的 `defaultProvider`／`defaultModel`，只在該 provider 的金鑰有設時寫、金鑰清掉就把自己寫的那一組拿掉；`""`＝不釘）。`agent-defaults` initContainer 每次啟動執行 `files/agent-defaults.py`：只看 key **有沒有設**、不印不存；租戶自己選的代理、自己改過的 `opencode.jsonc`、自己（或 Pi 的 `/model`）設過的 Pi 預設模型永不覆蓋，`settings.json` 其他欄位一律保留；未設定、`amr`（OpenDesign Cloud，本服務沒裝）、沒登入的 `claude`、或仍是 chart 上次設的值才換；全新服務同時略過上游首次引導頁（主按鈕是 OpenDesign Cloud 註冊）。 |
 | `whiteLabel.supportUrl` | 白牌（#1439）：auth-proxy 以 302 回應同站路徑 `/_woow/support`（image 的「聯絡我們」與殘留社群連結指到這裡），預設 `https://aiot.woowtech.io/woow`；只接受不含空白／引號／`$`／`;` 的 http(s) 網址。 |
 | `resources.*.ephemeral-storage` | 每個容器（含 init、console、authproxy）都有 ephemeral-storage request／limit（#1434）；daemon 1Gi／4Gi。超過時 kubelet 只驅逐這個 pod（PVC 資料保留），不會把節點系統碟寫滿。平台 helm_default_values 只釘 cpu／memory，Helm 會合併 map，這些 key 仍在。 |
 | `homeSeed.*` | 缺才補的 home dotfiles seed（`enabled` / `files` / `skelDir` / `runAsUser` / `image` / `resources`）。預設補 `.bashrc`、`.profile`、`.bash_logout`；`files` 覆寫是**整份取代**。`image: ""` → 沿用 daemon image。 |
@@ -348,6 +357,7 @@ server 仍須個別核准網路規則；插件安裝不會擴大 chart 的網路
 | 0.5.5 | daemon 容器（與同一 helper 的 agent-defaults／prune-runs init 容器）的 securityContext 改成逐 key 覆寫預設值，與 0.5.1 起的 console／auth-proxy 相同。原本用 sprig `merge`，`false` 會被當成空值：`securityContext.runAsNonRoot: false` 等「預設為 true 的鍵改成 false」會被忽略、仍渲染預設。預設 values 的渲染結果除了 `helm.sh/chart` label 以外與 0.5.4 相同（升級時 pod 照常因 chart label 重啟一次，資料保留、不改資源） | AI-FIX-OD-1-1 |
 | 0.5.1 | 商用驗收 AI-OD 修補：console 容器改非 root（uid 10002、drop ALL、禁提權、RuntimeDefault、唯讀根檔案系統）；auth-proxy 與其 init 加 securityContext（uid 101、drop ALL、禁提權、RuntimeDefault）；pod 層預設 seccomp RuntimeDefault；`prune-runs` initContainer 清掉專案已刪除的 run 紀錄（含提示詞）；agent-defaults：清除 OpenRouter key 後預設代理由 opencode 還原為 claude。升級時 daemon pod 重啟一次、console 重建一次（資料保留），不新增 PVC、不改資源，ResourceQuota 不受影響 | AI-OD-007-4 / -6、AI-OD-004-1 |
 | 0.5.6 | daemon pod（runtimeInstall 時含 console）帶 `paas.woowtech.io/egress-profile=web`（`networkPolicy.egressProfile`）：operator 開 web profile 後公網只剩 TCP 80/443，chart 的 80/443 限制才生效 | 商用驗收 egress-all-ports-open／woow_paas_platform #1802 |
+| 0.5.11 | 預設代理第二順位由 OpenCode 換成 Pi（`agentDefaults.defaultAgent: auto`）；新增 `agentDefaults.piModel`，把 Pi 的預設模型釘在 `~/.pi/agent/settings.json`；chart 自己設成 opencode 的預設會跟著換成 pi，租戶自選的保留；OpenCode 仍在映像內可選用。預設值渲染與 0.5.10 只差 agent-defaults 腳本、它的 checksum 與 init 容器多一個 `OD_PI_MODEL` | 以 Pi 取代 OpenCode（第一階段）|
 
 ## 已知限制（上游行為，非 chart 可修）
 
