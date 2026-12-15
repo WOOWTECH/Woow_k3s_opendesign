@@ -14,7 +14,7 @@
 
 | 項目 | 來源 |
 |------|------|
-| fork | Gitea [`woow-paas/open-design`](https://git-prod.woowtech.io/woow-paas/open-design)，tag／commit 釘在 [`od-source.env`](od-source.env)（目前 `woow-od-v0.24.1-w2.11`＝`05b23f5a5259d4f2c22e5c6e3eb92ce9103ed34a`，含 HA Ingress 設定頁重整、Pi 自訂模型選單（金鑰只放環境變數時改問 `pi --list-models`）及 OpenCode 雙設定檔合併） |
+| fork | Gitea [`woow-paas/open-design`](https://git-prod.woowtech.io/woow-paas/open-design)，tag／commit 釘在 [`od-source.env`](od-source.env)（目前 `woow-od-v0.24.1-w2.13`＝`359b82a05fad7864c49f7ef8540919a2bf8a70da`，含 BYOK 首次送出的可用性補查、Pi 執行 BYOK、HA Ingress 設定頁重整、Pi 自訂模型選單（金鑰只放環境變數時改問 `pi --list-models`）及 OpenCode 雙設定檔合併） |
 | 上游基準 | `open-design-v0.24.1`＝`89e64d813bb1c7a11519b3f668f011f7017637d7`（workflow 驗證它是 fork commit 的祖先） |
 | 底層建置 | fork 的 `deploy/Dockerfile`＝上游自己的嚴格 build（`pnpm install --frozen-lockfile`）；node 基底 `node:24.21.0-alpine3.24` 以 index digest 釘死——與 `ghcr.io/nexu-io/od:0.24.1` 同一份檔案、同一個 node 基底，daemon／web 以外的每一層都相同 |
 | fork 帶的改動 | Omnigent 原生設定與已安裝引擎驗證、OpenCode 原生模型、headless 網頁用戶端修正；內建 `woowtech-brand` skill與原生 `woow-omnigent`、`woow-paseo` plugin；Omnigent 設定由 GUI 開啟；叢集內建置修正（略過 onnxruntime 的 CUDA 下載；better-sqlite3 執行期用上游預編譯檔，w2.1） |
@@ -65,7 +65,7 @@ daemon 入口存在、所有工具在 PATH、python 套件（含 omnigent 的 `c
 | `core-legal/licenses/open-design/LICENSE` | OpenDesign 的 Apache-2.0 授權（Apache-2.0 §4(a)）；workflow 核對它與 fork checkout 的 `LICENSE` 逐 byte 相同 |
 | `core-legal/doc/woow-open-design/NOTICE.md` | WoowTech 改動說明（§4(b)）：fork commit 清單、woow-patches、其他隨附軟體；`fork-commits:begin／end` 之間的清單必須剛好等於 `git rev-list --reverse <上游>..<fork>`，否則 build 失敗（`scripts/check-open-design-core-legal.sh`） |
 
-發佈：同一次 run 推 `open-design-core:<tag>-pending-approval` 與 `open-design:<tag>-pending-approval`，同一張核可單；`/approve` 依序 promote core（不推 `:latest`）與 PaaS（照舊推 `:latest`），`/reject`、逾時兩個候選一起清。成功時 run 的 notice 印出 core 的 tag＋digest，HA 由 GitHub `WOOWTECH/Woow_ha_opendesign_add_on` 的 **Import open-design-core**（`import-core.yml`）以唯讀 JCR 帳號按 digest 複製到公開的 `ghcr.io/woowtech/open-design-core:<tag>`（`skopeo copy --preserve-digests`，拷完以登入與匿名兩條路徑核對 digest）。core 只有 amd64。
+發佈：同一次 run 推 `open-design-core:<tag>-pending-approval` 與 `open-design:<tag>-pending-approval`，同一張核可單；`/approve` 依序 promote core（不推 `:latest`）與 PaaS（照舊推 `:latest`），`/reject`、逾時兩個候選一起清。兩個 promote 都成功後，同一個 run 用 `scripts/publish-open-design-core-ghcr.sh` 把剛核可的 core 依 digest 推到公開的 `ghcr.io/woowtech/open-design-core:<tag>`（`skopeo copy --all --preserve-digests`；先確認同名 tag 不存在或已是同一個 digest，拷完以登入與匿名兩條路徑核對 digest），指令與讀回結果留在 run log 與 step summary，notice 印出 core 的 tag＋digest 與 GHCR 狀態。這一步要 repo secrets `GHCR_PUSH_USERNAME`／`GHCR_PUSH_TOKEN`（classic PAT 只勾 `write:packages`）；沒設定時只警告，改照 #774 的格式人工複製。原本由 HA repo 的 `import-core.yml` 拉，但 jcr-prod 在 Cloudflare Access 後面、GitHub runner 一律 403（2026-12-07 負責人改選由 PaaS 往外推）。core 只有 amd64。
 
 升 fork：改 `od-source.env` 的 tag／SHA，並更新 `NOTICE.md` 的 fork commit 清單與摘要；`bash scripts/check-open-design-core-legal.sh <fork checkout> <上游 SHA> <fork SHA>` 不符時會印出應有的清單（格式同 NOTICE）。fork 的 LICENSE 若有變也要重新複製。
 
@@ -98,7 +98,7 @@ PaaS 外殼內建對外的 OpenDesign MCP server，取代另外訂閱的「Open 
 
 2026-10-26 重新納入已驗收的原生整合；2026-10-15 的暫停決定已撤回。每個正式 core 都預裝
 SDK `0.16.0` 與五個 patch：模型選項、quota error、native interrupt、Pi 自訂模型選項及 OpenCode 雙設定檔合併。來源為
-`05b23f5a5259d4f2c22e5c6e3eb92ce9103ed34a` 的 `deploy/omnigent/sdk-patches`，
+`359b82a05fad7864c49f7ef8540919a2bf8a70da` 的 `deploy/omnigent/sdk-patches`，
 `SOURCE.json` 記錄複本雜湊；`manifest.json` 核對每個 patch、原始檔與結果的 sha256。
 Pi 選單 patch 在 Pi 的檔案算不出任何選項時（金鑰只在環境變數、或只覆寫內建供應商）改問 `pi --list-models`，細節見 fork 的 `deploy/omnigent/sdk-patches/PI-MODEL-OPTIONS.md`；`verify-omnigent-runtime.py` 用假 `pi` 驗證這條路徑，也驗證 Pi 的「No models available」提示不會變成模型。
 
@@ -128,6 +128,44 @@ python3 -B scripts/tests/test-open-design-omnigent.py
 檢查 GUI 狀態與缺少帳密的拒絕回應、四個預裝 engine、私有 config 路徑、原生 dependency resolver
 重用 image SDK（拒絕執行任何安裝命令）、登入前沒有 host。原有 Paseo smoke、MCP container e2e、
 匯出／白牌／版本／授權驗證繼續執行。這些離線契約不代替真實 server 登入、模型對話與 HA Ingress 驗收。
+
+### BYOK 由 Pi 執行（`OD_BYOK_RUNTIME=pi`）
+
+BYOK＝使用者在網頁設定裡自己填供應商的金鑰與網址。fork `woow-od-v0.24.1-w2.12` 起，daemon 可以讓 Pi 代替 OpenCode
+執行這條路；daemon 本身的預設仍是 `opencode`，由 `Dockerfile.core` 的 `ENV OD_BYOK_RUNTIME=pi` 打開，疊在這顆 core 上的
+外殼（PaaS 外殼、HA add-on）都跟著生效。單一服務要退回 OpenCode 不必換 image：在它的環境變數設
+`OD_BYOK_RUNTIME=opencode` 後重啟（PaaS chart 是 `config.extraConfig`）。這一版 OpenCode 仍留在 image 裡當退路，
+網頁上的 agent 代號也維持 `byok-opencode`（只換後面執行的程式）。
+
+釘住的 fork 若還不認得這個開關，「Build OpenDesign base」會在建置前停下。候選 workflow 在 core 與 PaaS
+兩顆成品上各跑一次 `tests/byok-pi-image-smoke.mjs`（uid 1001、無外網）。
+
+1. **先核對供應商環境變數名稱。** Pi 1.1.0 用 `^` 宣告相依版本，即使 `PI_VERSION` 不變，npm 仍可能裝到新版
+   `pi-ai`。測試從 PATH 上的 `pi` 實體入口解析它使用的 `@earendil-works/pi-ai`，靜態解析
+   `dist/env-api-keys.js` 的名稱，逐一交給成品 daemon 的 `isByokPiScrubbedEnvName` 檢查。這一步不讀取變數值。
+   找不到套件或檔案、無法辨識名稱表格式、或有名稱未被清除規則涵蓋，都會讓測試失敗。建置紀錄會列出 Pi 與
+   `pi-ai` 版本，以及通過檢查的名稱數或未涵蓋的名稱。若發現新名稱，先核對用途並更新 fork 的 BYOK 清除規則。
+2. **再跑一則 BYOK 對話。** 測試確認 `/api/agents` 回報 BYOK 由 Pi 提供且版本與 PATH 上的 `pi` 相同，
+   經 daemon 的 HTTP API 讓 Pi 連到容器內的假供應商。供應商應只收到一次請求，金鑰與模型代號原樣送達，
+   回覆內容正確，金鑰沒有寫進資料目錄、家目錄或暫存目錄，結束後沒有殘留的 Pi 行程。真實供應商的對話仍需另行驗收。
+
+### 離線回退驗證
+
+推送前，工廠會另外啟動一個不連外的 PaaS 候選容器，設 `OD_BYOK_RUNTIME=opencode` 和 `OPENCODE_PURE=1`，
+並停用更新、模型目錄抓取及預設外掛。用 `--rollback` 跑同一支測試，核對 OpenCode 版本、實際對話及暫存檔。
+一般回答只能有一筆，另允許最多一筆可辨識的標題請求。兩個原本的 Pi 檢查仍須各自通過。
+
+若一般模式啟動時卡在外掛載入，管理員可暫時在該服務的 `config.extraConfig` 加入下列設定並重新部署。
+這會影響同服務的 OpenCode 執行程序，也會停用 OpenDesign 的工具事件外掛。依賴外掛的專案須另外驗證。
+確認回退後，檢查原專案的檔案及對話，再測一次實際送出。恢復 Pi 時，還原這五個變數原先的值並重新部署。
+
+```yaml
+OD_BYOK_RUNTIME: "opencode"
+OPENCODE_PURE: "1"
+OPENCODE_DISABLE_AUTOUPDATE: "true"
+OPENCODE_DISABLE_MODELS_FETCH: "true"
+OPENCODE_DISABLE_DEFAULT_PLUGINS: "true"
+```
 
 ## WOOW patches（`woow-patches/`，修上游 build 好的檔案）
 
@@ -218,6 +256,7 @@ done
 docker exec "$fixture" curl -sf http://127.0.0.1:7457/api/health >/dev/null
 docker exec -i "$fixture" node --input-type=module < open-design/tests/omnigent-image-smoke.mjs
 docker exec -i "$fixture" node --input-type=module < open-design/tests/paseo-image-smoke.mjs
+docker exec -i "$fixture" node --input-type=module < open-design/tests/byok-pi-image-smoke.mjs
 mkdir -p ".ci-build/mcp-evidence-$TAG"
 IMG="open-design:$TAG" PROOF_PREFIX="od-local-$TAG" \
   bash open-design/mcp-runtime/tests/e2e/run-e2e.sh ".ci-build/mcp-evidence-$TAG"
@@ -229,11 +268,11 @@ IMG="open-design:$TAG" PROOF_PREFIX="od-local-$TAG" \
 |---|---|---|
 | 1 | 合併 c8＋aa0 的 native tag／SHA；保留 Paseo／MCP；daemon/web 套件測試、typecheck、build；`deploy/Dockerfile` 在 daemon build 前 COPY SDK patches | native/main |
 | 2 | `od-source.env` tag/SHA、完整 LICENSE/NOTICE commit 清單；source 契約通過（舊 w2.5 pin 會被拒絕） | main＋CI |
-| 3 | native source → core → PaaS 完整 build；兩顆成品契約、Omnigent／Paseo smoke、MCP e2e、PDF／白牌／版本檢查；真容器完整 installed-SDK 90 tests（不可 skip/deselect） | Gitea build |
+| 3 | native source → core → PaaS 完整 build；兩顆成品契約、Omnigent／Paseo／BYOK（Pi）smoke、MCP e2e、PDF／白牌／版本檢查；真容器完整 installed-SDK 90 tests（不可 skip/deselect） | Gitea build |
 | 4 | `.gitea/workflows/test-open-design-mcp.yml` 的 `TEST_CORE` 改為新候選或正式 immutable digest；目前仍保留舊 pin，新 native gate 會失敗，不能視為可發佈 | main |
 | 5 | 隔離候選 GUI fresh install、legacy token 不自動採用、真實登入／已裝 engine 與 model/module、reply/stop、quota/interrupt、disconnect/reconnect、reload/restart、disable/re-enable；只一個 host supervisor | 實機驗收 |
 | 6 | 兩顆候選均通過後，既有核可單 HMAC／人員／時效／關單／四個 manifest 守衛，依序 promote core、PaaS；不得重建或覆寫正式 tag | release coordinator |
-| 7 | HA `import-core.yml` 按已批准 core digest 匯入 GHCR，登入與匿名 digest 一致；HA main 先整合另一團隊 pending 0.2.7，再選版本與更新 core pin | HA/release coordinator |
+| 7 | 核可 run 的「Publish approved core to GHCR」按已批准 core digest 推到 GHCR，登入與匿名 digest 一致（沒設定 GHCR secrets 時人工照 #774 複製）；HA 再選版本與更新 core pin | Gitea build＋HA/release coordinator |
 | 8 | HA 真實 Supervisor/Ingress、升級保留與新裝隔離、MCP/Paseo/Omnigent；正式 add-on／Store／Local Download 發行和通知一致 | HA/release coordinator |
 
 installed-SDK 90 tests 使用最終 native checkout 的
@@ -254,7 +293,7 @@ Gitea 現有 `build` job 的 `needs: [gate]` 保留，避免無關 issue comment
 
 ### Native Paseo packaging
 
-The w2.11 fork compiles the native Paseo launcher and atomic MCP server API into
+The w2.13 fork compiles the native Paseo launcher and atomic MCP server API into
 `open-design-core`. This tree vendors the published `opendesign-paseo-plugin`
 v0.3.0 release (Agent Connect on Paseo 0.17.5) from merged commit
 `fa9e28bc785f11f24563b2740c3ae65f42d65210`. PaaS copies the release's npm archive

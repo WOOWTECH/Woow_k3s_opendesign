@@ -14,7 +14,7 @@ Apache-2.0 license.
 |---|---|
 | Upstream release | `open-design-v0.24.1` = `89e64d813bb1c7a11519b3f668f011f7017637d7` |
 | WoowTech fork | `woow-paas/open-design` (WoowTech Gitea), commit recorded in the image label `io.woow.opendesign.source-revision` |
-| Fork revision | `woow-od-v0.24.1-w2.11` = `05b23f5a5259d4f2c22e5c6e3eb92ce9103ed34a` |
+| Fork revision | `woow-od-v0.24.1-w2.13` = `359b82a05fad7864c49f7ef8540919a2bf8a70da` |
 | Image build | `woow-paas/paas-odoo-ci`, `open-design/Dockerfile.core` |
 
 The image labels `io.woow.opendesign.source-revision` and
@@ -82,6 +82,19 @@ revisions above, so it is always complete for the image that carries it.
 - `6ebc63aacc582251b8bebe42b51d3056ff3374d2` Merge pull request 'fix(omnigent): merge OpenCode user configs in native sessions' (#11) from fix/ha-ingress-reload-20261027 into woow/omnigent-native-gui
 - `9ffff30a706a04d022e1f73f207a7971cb18843b` fix(omnigent): ask Pi for models when its files name no provider
 - `05b23f5a5259d4f2c22e5c6e3eb92ce9103ed34a` Merge pull request '⛔ 勿代 merge｜待覆核 — fix(omnigent): Pi 模型選單在金鑰只放環境變數時為空（檔案算不出選項時改問 pi --list-models）' (#12) from fix/pi-env-model-options-20261101 into woow/omnigent-native-gui
+- `eea767320a39c28ef1a3f0177df336670e25de3d` fix(daemon): backport upstream Pi RPC session fixes
+- `f328db6385fa5bb44499f7c1b2f5e2b4c12390ae` feat(daemon): serve BYOK through Pi behind OD_BYOK_RUNTIME
+- `90b63c17f521784a56c4f4a9c8a08c7f2f7cd906` fix(daemon): let Pi finish its own retries before failing a Run
+- `b6b34d0e2629661d1de3bb974797f069a8cf429f` ci(omnigent): run the Pi adapter and BYOK engine suites
+- `93cea6ae44c5e911f501475139339a0d2083b6bb` fix(daemon): stop Pi retries before they duplicate streamed output
+- `294d2d50da8b738ef0808e13fbb42f1eb22369c6` fix(daemon): classify BYOK refusals separately from Pi model switches
+- `b0307d92ca32187043daca3d18e239c14e2e47ad` fix(web): keep BYOK labels and setup guidance accurate for either engine
+- `5a70da9df96c310b755905f897e39b2b4ca11a8e` fix(daemon): avoid replaying deterministic Pi BYOK request errors
+- `ad6d8712becde0074a198545ad3e2328014df572` docs(daemon): document Pi BYOK error handling and retry limits
+- `ee629b55266e4d86c72421d9f2601c4e9dfb69bb` fix(web): show setup guidance for unavailable BYOK runtimes
+- `c3e41d46e1939d04df9364989505ed92e5554183` Merge pull request 'feat(daemon): add Pi as a selectable BYOK runtime with OpenCode fallback' (#13) from feat/byok-pi-runtime-20261215 into woow/omnigent-native-gui
+- `c40782a1475ecaf09236b5ca5a252894a55b79ab` fix(web): resolve pending BYOK discovery before first send and honor cancellation
+- `359b82a05fad7864c49f7ef8540919a2bf8a70da` Merge pull request 'fix(web): resolve pending BYOK discovery before first send and honor cancellation' (#14) from fix/byok-startup-discovery-20261215 into woow/omnigent-native-gui
 <!-- fork-commits:end -->
 
 A native Omnigent integration (daemon routes, settings and setup dialog,
@@ -101,6 +114,16 @@ reconnection.
 
 The first-run routing fix lets users open the installed Plugins page, Paseo
 setup launcher, and Omnigent settings before completing OpenDesign model onboarding.
+
+The daemon can run bring-your-own-key (BYOK) chats through Pi while keeping
+the public `byok-opencode` agent ID. The core image selects Pi with
+`OD_BYOK_RUNTIME=pi`. OpenCode remains available through `OD_BYOK_RUNTIME=opencode`.
+The web interface identifies the active engine. The daemon isolates provider
+settings and avoids replaying a request after Pi has streamed a reply.
+
+At startup, the web UI now checks for a missing BYOK entry once before
+submitting a turn. A stop during this check prevents submission. Explicitly
+unavailable runtimes still show the installation guidance.
 
 ## Changes made by this image to the built OpenDesign files
 

@@ -1,5 +1,6 @@
-"""Offline mirror checks. Render the chart with default and rollback settings."""
+"""Offline mirror checks. Render the chart, or test a locally built daemon image."""
 
+import argparse
 import json
 from pathlib import Path
 import subprocess
@@ -55,5 +56,37 @@ def check_chart():
     print("Chart preserves the image default, independent overrides and offline rollback")
 
 
+def check_image(image):
+    smoke = ROOT / "image/tests/byok-pi-image-smoke.mjs"
+    run = ["docker", "run", "--pull=never", "--network", "none", "--user", "1001:1001",
+           "--cap-drop", "ALL", "--security-opt", "no-new-privileges"]
+    core = (ROOT / "image/Dockerfile.core").read_text()
+    if "OD_BYOK_RUNTIME=pi" not in core or not smoke.is_file() or not smoke.stat().st_size:
+        raise SystemExit("Incomplete factory sync. Expected Pi default and BYOK image smoke")
+
+    # Use the factory's own API/provider test in fresh containers. The first run
+    # must inherit the image default, so an outdated CI core fails the test.
+    for overrides, args in [({}, []), (ROLLBACK, ["--rollback"])]:
+        cmd = [*run, "-d", "-e", "OD_DATA_DIR=/tmp/byok-smoke"]
+        for key, value in overrides.items():
+            cmd.extend(["-e", f"{key}={value}"])
+        cid = subprocess.check_output([*cmd, image], text=True).strip()
+        try:
+            subprocess.run(["docker", "exec", cid, "curl", "-fsS", "--retry", "60",
+                            "--retry-connrefused", "--retry-delay", "2", "--max-time", "5",
+                            "http://127.0.0.1:7457/api/health"], stdout=subprocess.DEVNULL,
+                           timeout=130, check=True)
+            subprocess.run(["docker", "exec", "-i", cid, "node", "--input-type=module", "-", *args],
+                           input=smoke.read_bytes(), timeout=360, check=True)
+        finally:
+            subprocess.run(["docker", "rm", "-fv", cid], check=True, stdout=subprocess.DEVNULL)
+
+
 if __name__ == "__main__":
-    check_chart()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--image", help="check this local image instead of rendering the chart")
+    options = parser.parse_args()
+    if options.image:
+        check_image(options.image)
+    else:
+        check_chart()

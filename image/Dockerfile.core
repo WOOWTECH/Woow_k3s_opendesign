@@ -119,13 +119,20 @@ RUN mkdir -p /home/opendesign /etc/skel \
     && cat /tmp/passwd > /etc/passwd && rm /tmp/passwd \
     && chown -R open-design:open-design /home/opendesign /app/.od
 
+# OD_BYOK_RUNTIME=pi: a BYOK chat (the user's own provider key) is run by Pi instead of
+# OpenCode. The daemon's own default stays opencode and a daemon older than fork tag
+# woow-od-v0.24.1-w2.12 ignores the variable, so this line is the switch for every shell
+# built on this core. One service can go back without another image by setting
+# OD_BYOK_RUNTIME=opencode in its environment (PaaS chart: config.extraConfig).
+# Checked on the finished image by tests/byok-pi-image-smoke.mjs.
 ENV HOME=/home/opendesign \
     PATH=/opt/venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
     USE_BUILTIN_RIPGREP=0 \
     NODE_OPTIONS=--max-old-space-size=4096 \
     NODE_PATH=/usr/local/lib/node_modules \
     OD_BIND_HOST=127.0.0.1 \
-    OD_PORT=7457
+    OD_PORT=7457 \
+    OD_BYOK_RUNTIME=pi
 
 # Build-time contract. Runs as the runtime user so a binary that only works
 # for root fails here, not in a tenant pod.

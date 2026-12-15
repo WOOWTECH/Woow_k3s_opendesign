@@ -3,8 +3,8 @@
 [English](README.md) · [來源與同步方式](MIRROR.md)
 
 這個 repo 是 **WOOW PaaS 平台上 OpenDesign 雲端服務的唯讀鏡像**。
-正式來源在內部 Gitea（`git-prod.woowtech.io`），所有修改都先在那裡經過審查與正式環境核可，
-再用 [`scripts/sync-from-gitea.sh`](scripts/sync-from-gitea.sh) 同步過來。
+[`scripts/sync-from-gitea.sh`](scripts/sync-from-gitea.sh) 從內部 Gitea
+（`git-prod.woowtech.io`）同步已審查的原始碼。
 
 > ⚠ 請不要直接改這裡的 `image/`、`console/`、`chart/`，下次同步會被覆蓋。
 
@@ -22,7 +22,7 @@
 
 | 元件 | 版本 |
 |---|---|
-| OpenDesign | **0.24.1**（從 Woow fork `woow-od-v0.24.1-w2.11` 建出的 `open-design-core`，PaaS 外殼疊在上面；digest 釘死） |
+| OpenDesign | **0.24.1**（從 Woow fork `woow-od-v0.24.1-w2.13` 建出的 `open-design-core`，PaaS 外殼疊在上面；digest 釘死） |
 | Claude Code | **2.1.296** |
 | Codex | **0.162.1** |
 | Pi | **1.1.0** |
@@ -53,10 +53,23 @@
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) 只做驗證、**不發佈**：
 
-- `helm lint` ＋ chart 內建的所有測試
-- 兩個 image 都 build 一次（不推送）
+- `helm lint` 和 chart 內建測試，其中三項依賴原始 repo 的目錄或歷史，只在 Gitea 執行
+- 建置兩個映像。主程式外殼使用 `OD_CORE` 指定的公開核心與 digest，建置後執行下方的離線測試。
 
-正式環境的 image 與 chart 由 Gitea 建置並發佈到私有 registry，過程需要人工核可。
+Gitea 在人工核可後發佈正式映像，chart 則從 main 分支發佈。
+
+### Pi 上線與 OpenCode 相容性
+
+當使用者在網頁填寫自己的 API 金鑰，預設由 Pi 執行對話。API 代理代號仍是
+`byok-opencode`。首次送出若尚未收到代理紀錄，網頁會補查一次，取消後就停止送出。
+管理員可依 [MIRROR.md](MIRROR.md) 核對版本來源，以及 PaaS 外殼和共用核心各自核可的 digest。
+
+- `python3 scripts/test-byok.py` 用 Helm 與 yq 驗證預設值和設定變更後的重新部署。
+- `python3 scripts/test-byok.py --image woow-open-design-daemon:ci` 以兩個獨立容器測試 Pi 預設對話和 OpenCode 離線回退。
+
+若要切回 OpenCode，將 `config.extraConfig.OD_BYOK_RUNTIME` 設為 `"opencode"` 再重新部署。
+若只切換 BYOK，保留受管理代理的 `agentDefaults.defaultAgent` 原值（通常為 `auto`）。
+離線回退另會停用 OpenCode 外掛和工具事件，完整設定請見 [映像指南](image/README.md)。
 
 ## 重新同步
 
