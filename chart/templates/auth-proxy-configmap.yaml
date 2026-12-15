@@ -154,7 +154,53 @@ data:
     }
     {{- end }}
 
+    # Only attach navigation to application documents. User previews, API
+    # responses, and the console WebSocket are never navigation surfaces.
+    {{- $disabled := list }}
+    {{- if not $paseo.enabled }}{{ $disabled = append $disabled "paseo" }}{{ end }}
+    {{- if not $mcp.enabled }}{{ $disabled = append $disabled "mcp" }}{{ end }}
+    {{- $terminal := and .Values.console.enabled (.Values.console.externalPath | default "" | trimSuffix "/") }}
+    {{- if not $terminal }}{{ $disabled = append $disabled "terminal" }}{{ end }}
+    {{- if and $terminal (not (regexMatch "^/[a-zA-Z0-9_-]+(/[a-zA-Z0-9_-]+)*$" $terminal)) }}
+    {{- fail "console.externalPath must be a local terminal path" }}
+    {{- end }}
+    {{- $assets := printf `<link rel="stylesheet" href="/_woow/od-plugins.css"><script defer src="/_woow/od-plugins.js" data-disabled="%s" data-console="%s"></script>` (join " " $disabled) ($terminal | default "/console") }}
+    map $uri $od_plugin_head {
+      default "";
+      "~^/(?:(?:index[.]html|onboarding|tasks|automations|library|integrations|community|drafts|all-projects|members|board|workspace-settings)/?|settings(?:/omnigent)?/?)?$" '{{ $assets }}';
+      "~^/(?:plugins|marketplace|design-systems|brands|collab-demo)(?:/[^/]+)?/?$" '{{ $assets }}';
+      "~^/projects(?:/[^/]+(?:/conversations/[^/]+)?(?:/files/.+)?)?/?$" '{{ $assets }}';
+      {{- if $terminal }}
+      "{{ $terminal }}/" '{{ $assets }}';
+      {{- end }}
+      {{- if $mcp.enabled }}
+      "~^/mcp-admin/(?:overview|backend|tools|access)?$" '{{ $assets }}';
+      {{- end }}
+      {{- if $paseo.enabled }}
+      "~^/paseo/setup/?$" '{{ $assets }}';
+      {{- end }}
+    }
+    map "$request_method:$http_upgrade:$status:$upstream_http_content_type" $od_html_end {
+      default "";
+      "~*^GET::200:text/html(?:;|$)" "</head>";
+    }
+    map $od_plugin_head $od_plugin_encoding {
+      "" $http_accept_encoding;
+      default "";
+    }
+
     server {
+      {{- range $asset := list "od-plugins.css" "od-plugins.js" }}
+      location = /_woow/{{ $asset }} {
+        {{- if $.Values.authProxy.basicAuth.enabled }}
+        auth_basic "Open Design";
+        auth_basic_user_file /etc/nginx/auth/.htpasswd;
+        {{- /* Static reads require Basic auth but never reset the login failure counter. */}}
+        {{- end }}
+        alias /etc/nginx/{{ $asset }};
+        expires -1;
+      }
+      {{- end }}
       listen {{ .Values.authProxy.port }};
       server_name _;
       {{- include "woow.authguard.server" . | nindent 6 }}
@@ -233,7 +279,7 @@ data:
         proxy_set_header Content-Length "";
       }
 
-      {{- if and .Values.console.enabled .Values.console.externalPath }}
+      {{- if $terminal }}
       # Console web terminal (ttyd) — proxied to the console pod so a tenant reaches
       # the TUI (`claude login`, whose ttyd execs into the daemon) at
       # <public-url>{{ .Values.console.externalPath }} WITHOUT cluster access (gap #49).
@@ -242,13 +288,15 @@ data:
       # unchanged, which ttyd's base-path expects). auth_basic off here: ttyd keeps
       # its OWN basic-auth (same admin_password) — single prompt, and defense-in-depth
       # if the console ClusterIP is reached in-cluster.
-      location = {{ .Values.console.externalPath }} {
+      location = {{ $terminal }} {
         # relative redirect — TLS terminates at the tunnel/CF, nginx listens plain
         # :{{ .Values.authProxy.port }}, so an absolute redirect would leak http://host:{{ .Values.authProxy.port }}.
         absolute_redirect off;
-        return 301 {{ .Values.console.externalPath }}/;
+        return 301 {{ $terminal }}/;
       }
-      location {{ .Values.console.externalPath }}/ {
+      location {{ $terminal }}/ {
+        proxy_set_header Accept-Encoding $od_plugin_encoding;
+        sub_filter $od_html_end '$od_plugin_head</head>';
         auth_basic off;
         # ttyd enforces its own Basic gate on every path: a < 400 answer to a Basic header means it accepted it
         {{- include "woow.authguard.verified" . | nindent 8 }}
@@ -265,19 +313,19 @@ data:
         proxy_read_timeout 3600s;
         proxy_send_timeout 3600s;
       }
-      {{- if ne .Values.console.externalPath "/terminal" }}
+      {{- if ne $terminal "/terminal" }}
       # The Home Assistant build of the same image served its terminal at /terminal/
       # before both moved to /console/; the path behaves the same on both builds.
       # A plain relative redirect, nothing behind it → no basic-auth prompt for it.
       location = /terminal {
         auth_basic off;
         absolute_redirect off;
-        return 301 {{ .Values.console.externalPath }}/;
+        return 301 {{ $terminal }}/;
       }
       location ^~ /terminal/ {
         auth_basic off;
         absolute_redirect off;
-        return 301 {{ .Values.console.externalPath }}/;
+        return 301 {{ $terminal }}/;
       }
       {{- end }}
       {{- end }}
@@ -330,6 +378,7 @@ data:
         return 301 /mcp-admin/;
       }
       location ^~ /mcp-admin/ {
+        sub_filter $od_html_end '$od_plugin_head</head>';
         {{- if .Values.authProxy.basicAuth.enabled }}
         auth_basic "Open Design";
         auth_basic_user_file /etc/nginx/auth/.htpasswd;
@@ -350,9 +399,13 @@ data:
       {{- if $paseo.enabled }}
       # Standalone app, same container as OD; never route its internal /healthz.
       location = /paseo/setup {
+        proxy_set_header Accept-Encoding $od_plugin_encoding;
+        sub_filter $od_html_end '$od_plugin_head</head>';
         {{- include "open-design.paseoProxy" . | nindent 8 }}
       }
       location = /paseo/setup/ {
+        proxy_set_header Accept-Encoding $od_plugin_encoding;
+        sub_filter $od_html_end '$od_plugin_head</head>';
         {{- include "open-design.paseoProxy" . | nindent 8 }}
       }
       location ^~ /paseo/assets/ {
@@ -419,6 +472,8 @@ data:
       # UI + API — gated by basic-auth (the tenant credential). /api/* falls under
       # this prefix, so it inherits the gate + the SSE-friendly settings.
       location / {
+        proxy_set_header Accept-Encoding $od_plugin_encoding;
+        sub_filter $od_html_end '$od_plugin_head</head>';
         {{- if .Values.authProxy.basicAuth.enabled }}
         auth_basic "Open Design";
         auth_basic_user_file /etc/nginx/auth/.htpasswd;
@@ -440,6 +495,10 @@ data:
         proxy_send_timeout 600s;
       }
     }
+  od-plugins.css: |
+    {{- .Files.Get "files/od-plugins.css" | nindent 4 }}
+  od-plugins.js: |
+    {{- .Files.Get "files/od-plugins.js" | nindent 4 }}
   authguard.js: |
     {{- include "woow.authguard.js" . | nindent 4 }}
 {{- end }}

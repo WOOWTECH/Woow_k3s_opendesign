@@ -13,7 +13,9 @@ reviewed sources from the internal Gitea (`git-prod.woowtech.io`).
 |---|---|
 | [`image/`](image/) | OpenDesign daemon image — the PaaS shell on `open-design-core` (built from the Woow fork `woow-od-v0.24.1-w2.13`, OpenDesign **0.24.1**) + Claude Code **2.1.296**, Codex **0.162.1**, Pi **1.1.0**, OpenCode **1.18.33**, Omnigent **0.16.0**, with build-time version contracts; Agent Connect **0.3.1** with the managed official Paseo **0.17.5** runtime built in |
 | [`console/`](console/) | Console image — ttyd web terminal + Flask dashboard |
-| [`chart/`](chart/) | Per-tenant Helm chart **0.5.11** installed by the PaaS operator |
+| [`chart/`](chart/) | Per-tenant Helm chart **0.5.12** installed by the PaaS operator |
+
+Terminal, MCP Server, Agent Connect and Omnigent share a sidebar on desktop and a menu on mobile. Links from Terminal open in a new tab to keep the shell connected.
 
 Source commits for each directory are recorded in [MIRROR.md](MIRROR.md).
 

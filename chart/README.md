@@ -3,6 +3,12 @@
 OpenDesign cloud service chart（daemon + console）。per-instance、ClusterIP、雙 RWO PVC、OCI 發布，
 由 paas-operator 部署到 `paas-ws-*` 租戶 namespace。
 
+## 0.5.12 外掛導覽
+
+Terminal、MCP Server、Agent Connect 與 Omnigent 共用外掛清單和工作區入口。寬度在 800 px 以內時可從選單切換。離開 Terminal 時以新分頁開啟目的地，原分頁保持終端連線。未啟用的服務顯示為停用。
+
+`files/od-plugins.js` 與 `files/od-plugins.css` 由 auth-proxy 透過相同登入機制提供。修改時同步到 HA 的 `rootfs/opt/ha-opendesign/` 和 Podman 的 `config/`，三份內容必須一致。各平台保留自己的路徑和權限設定。清冊與 BYOK 引擎沿用 0.5.11 的設定。
+
 ## 0.5.11：預設代理由 OpenCode 換成 Pi
 
 - `agentDefaults.defaultAgent: auto` 的順序改成：Claude 能用就選 Claude，否則 Pi 能用（有 OpenRouter 金鑰，或 od-home 上有 Pi 登入）就選 Pi。0.5.10 以前第二順位是 OpenCode。

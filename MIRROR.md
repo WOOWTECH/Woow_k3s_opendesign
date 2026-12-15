@@ -14,11 +14,11 @@ overwrites them. Open the change against the Gitea repository instead.
 <!-- BEGIN GENERATED: scripts/sync-from-gitea.sh -->
 | Mirror path | Source repository | Source path | Commit |
 |---|---|---|---|
-| `image/` | `woow-paas/paas-odoo-ci` | `open-design/` | `1fe18c675bcbcac30e3843837e4a6d17eaad1593` |
-| `console/` | `woow-paas/paas-odoo-ci` | `open-design-console/` | `1fe18c675bcbcac30e3843837e4a6d17eaad1593` |
-| `chart/` | `woow-paas/woow-paas-charts` | `charts/open-design/` | `edffe66830418edabddaa29345e772b674f73aeb` |
+| `image/` | `woow-paas/paas-odoo-ci` | `open-design/` | `c24be050bb38c9e6e20cd03383adbc8411c7ee04` |
+| `console/` | `woow-paas/paas-odoo-ci` | `open-design-console/` | `c24be050bb38c9e6e20cd03383adbc8411c7ee04` |
+| `chart/` | `woow-paas/woow-paas-charts` | `charts/open-design/` | `46ff4a365467cb9a8ba5dc3fa9f37ea9764d9f73` |
 
-Chart `0.5.11` / OpenDesign `0.24.1` — synced 2026-12-15 09:14 UTC.
+Chart `0.5.12` / OpenDesign `0.24.1` — synced 2026-12-15 14:33 UTC.
 <!-- END GENERATED -->
 
 ## Approved images for 20261215.0913

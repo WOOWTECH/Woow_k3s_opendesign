@@ -581,6 +581,12 @@ spec:
             # subPath (not a bare conf.d dir mount) so the main nginx.conf — which
             # pins worker_processes (see auth-proxy-configmap) — lands at
             # /etc/nginx/nginx.conf while the server block stays in conf.d/.
+            {{- range $asset := list "od-plugins.css" "od-plugins.js" }}
+            - name: authproxy-conf
+              mountPath: /etc/nginx/{{ $asset }}
+              subPath: {{ $asset }}
+              readOnly: true
+            {{- end }}
             - name: authproxy-conf
               mountPath: /etc/nginx/nginx.conf
               subPath: nginx.conf
