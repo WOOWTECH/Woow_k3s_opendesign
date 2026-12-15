@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.4.0 — Plugin navigation (2026-12-15)
+
+- Chart 0.5.12 adds a sidebar and mobile drawer to Terminal, MCP Server, Agent Connect and Omnigent. Keep the current terminal connection open while switching tools.
+- Leave both images, the BYOK default and the existing authentication checks unchanged.
+
 ## 3.3.0 — Pi for BYOK (2026-12-15)
 
 - Sync the PaaS shell and core build files to the w2.13 fork. The web composer checks for missing agent data before first send. The public BYOK agent ID remains unchanged.

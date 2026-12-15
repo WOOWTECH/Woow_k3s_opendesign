@@ -111,6 +111,12 @@ class ChartTests(unittest.TestCase):
             statefulset_template.write_text(statefulset_source.replace(opencode_model, opencode_model +
                 "            - name: OD_PI_MODEL\n"
                 '              value: "openrouter/openai/gpt-5-mini"\n', 1))
+            # Apply only the reviewed navigation diff to the independent baseline.
+            # Keep checking the full nginx policy, mounts, and rollout checksum.
+            subprocess.run(["git", "apply", "--no-index", str(CHART / "tests/fixtures/od-navigation.patch")],
+                           cwd=folder, check=True)
+            for asset in ("od-plugins.js", "od-plugins.css"):
+                shutil.copyfile(CHART / "files" / asset, Path(folder) / "charts/open-design/files" / asset)
             baseline = documents(render(Path(folder) / "charts/open-design",
                                         **{"mcp.enabled": True, "console.enabled": True}))
             self.assertEqual(self.disabled, baseline)

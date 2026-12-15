@@ -1,0 +1,118 @@
+--- a/charts/open-design/templates/auth-proxy-configmap.yaml
++++ b/charts/open-design/templates/auth-proxy-configmap.yaml
+@@ -136,3 +136,50 @@
+
++    # Only attach navigation to application documents. User previews, API
++    # responses, and the console WebSocket are never navigation surfaces.
++    {{- $paseo := dict "enabled" false }}
++    {{- $disabled := list }}
++    {{- if not $paseo.enabled }}{{ $disabled = append $disabled "paseo" }}{{ end }}
++    {{- if not $mcp.enabled }}{{ $disabled = append $disabled "mcp" }}{{ end }}
++    {{- $terminal := and .Values.console.enabled (.Values.console.externalPath | default "" | trimSuffix "/") }}
++    {{- if not $terminal }}{{ $disabled = append $disabled "terminal" }}{{ end }}
++    {{- if and $terminal (not (regexMatch "^/[a-zA-Z0-9_-]+(/[a-zA-Z0-9_-]+)*$" $terminal)) }}
++    {{- fail "console.externalPath must be a local terminal path" }}
++    {{- end }}
++    {{- $assets := printf `<link rel="stylesheet" href="/_woow/od-plugins.css"><script defer src="/_woow/od-plugins.js" data-disabled="%s" data-console="%s"></script>` (join " " $disabled) ($terminal | default "/console") }}
++    map $uri $od_plugin_head {
++      default "";
++      "~^/(?:(?:index[.]html|onboarding|tasks|automations|library|integrations|community|drafts|all-projects|members|board|workspace-settings)/?|settings(?:/omnigent)?/?)?$" '{{ $assets }}';
++      "~^/(?:plugins|marketplace|design-systems|brands|collab-demo)(?:/[^/]+)?/?$" '{{ $assets }}';
++      "~^/projects(?:/[^/]+(?:/conversations/[^/]+)?(?:/files/.+)?)?/?$" '{{ $assets }}';
++      {{- if $terminal }}
++      "{{ $terminal }}/" '{{ $assets }}';
++      {{- end }}
++      {{- if $mcp.enabled }}
++      "~^/mcp-admin/(?:overview|backend|tools|access)?$" '{{ $assets }}';
++      {{- end }}
++      {{- if $paseo.enabled }}
++      "~^/paseo/setup/?$" '{{ $assets }}';
++      {{- end }}
++    }
++    map "$request_method:$http_upgrade:$status:$upstream_http_content_type" $od_html_end {
++      default "";
++      "~*^GET::200:text/html(?:;|$)" "</head>";
++    }
++    map $od_plugin_head $od_plugin_encoding {
++      "" $http_accept_encoding;
++      default "";
++    }
++
+     server {
++      {{- range $asset := list "od-plugins.css" "od-plugins.js" }}
++      location = /_woow/{{ $asset }} {
++        {{- if $.Values.authProxy.basicAuth.enabled }}
++        auth_basic "Open Design";
++        auth_basic_user_file /etc/nginx/auth/.htpasswd;
++        {{- /* Static reads require Basic auth but never reset the login failure counter. */}}
++        {{- end }}
++        alias /etc/nginx/{{ $asset }};
++        expires -1;
++      }
++      {{- end }}
+       listen {{ .Values.authProxy.port }};
+@@ -215,3 +262,3 @@
+
+-      {{- if and .Values.console.enabled .Values.console.externalPath }}
++      {{- if $terminal }}
+       # Console web terminal (ttyd) — proxied to the console pod so a tenant reaches
+@@ -224,3 +271,3 @@
+       # if the console ClusterIP is reached in-cluster.
+-      location = {{ .Values.console.externalPath }} {
++      location = {{ $terminal }} {
+         # relative redirect — TLS terminates at the tunnel/CF, nginx listens plain
+@@ -228,5 +275,7 @@
+         absolute_redirect off;
+-        return 301 {{ .Values.console.externalPath }}/;
+-      }
+-      location {{ .Values.console.externalPath }}/ {
++        return 301 {{ $terminal }}/;
++      }
++      location {{ $terminal }}/ {
++        proxy_set_header Accept-Encoding $od_plugin_encoding;
++        sub_filter $od_html_end '$od_plugin_head</head>';
+         auth_basic off;
+@@ -247,3 +296,3 @@
+       }
+-      {{- if ne .Values.console.externalPath "/terminal" }}
++      {{- if ne $terminal "/terminal" }}
+       # The Home Assistant build of the same image served its terminal at /terminal/
+@@ -254,3 +303,3 @@
+         absolute_redirect off;
+-        return 301 {{ .Values.console.externalPath }}/;
++        return 301 {{ $terminal }}/;
+       }
+@@ -259,3 +308,3 @@
+         absolute_redirect off;
+-        return 301 {{ .Values.console.externalPath }}/;
++        return 301 {{ $terminal }}/;
+       }
+@@ -312,2 +361,3 @@
+       location ^~ /mcp-admin/ {
++        sub_filter $od_html_end '$od_plugin_head</head>';
+         {{- if .Values.authProxy.basicAuth.enabled }}
+@@ -385,2 +435,4 @@
+       location / {
++        proxy_set_header Accept-Encoding $od_plugin_encoding;
++        sub_filter $od_html_end '$od_plugin_head</head>';
+         {{- if .Values.authProxy.basicAuth.enabled }}
+@@ -406,2 +458,6 @@
+     }
++  od-plugins.css: |
++    {{- .Files.Get "files/od-plugins.css" | nindent 4 }}
++  od-plugins.js: |
++    {{- .Files.Get "files/od-plugins.js" | nindent 4 }}
+   authguard.js: |
+diff --git a/charts/open-design/templates/statefulset.yaml b/charts/open-design/templates/statefulset.yaml
+index bb0042b..f3a85b4 100644
+--- a/charts/open-design/templates/statefulset.yaml
++++ b/charts/open-design/templates/statefulset.yaml
+@@ -583,2 +583,8 @@ spec:
+             # /etc/nginx/nginx.conf while the server block stays in conf.d/.
++            {{- range $asset := list "od-plugins.css" "od-plugins.js" }}
++            - name: authproxy-conf
++              mountPath: /etc/nginx/{{ $asset }}
++              subPath: {{ $asset }}
++              readOnly: true
++            {{- end }}
+             - name: authproxy-conf
