@@ -50,7 +50,12 @@ Auth (Option C — tenant gate = HTTP basic-auth via the auth-proxy):
 {{- if not .Values.auth.anthropicApiKey }}
     ANTHROPIC_API_KEY not set → `claude login` interactively via the console TUI (persisted on the od-home PVC).
 {{- if .Values.auth.openrouterApiKey }}
+{{- $defaultAgent := include "open-design.agentDefaultAgent" . }}
+{{- if or (eq $defaultAgent "auto") (eq $defaultAgent "pi") }}
+    Default agent: Pi with {{ include "open-design.piModel" . | default "Pi's own default model" }} (agentDefaults.*), until Claude can run.
+{{- else if eq $defaultAgent "opencode" }}
     Default agent: OpenCode with {{ include "open-design.opencodeModel" . | default "OpenCode's own default model" }} (agentDefaults.*), until Claude can run.
+{{- end }}
 {{- end }}
 {{- end }}
 

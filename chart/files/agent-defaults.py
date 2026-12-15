@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""agent-defaults — OpenDesign's out-of-the-box agent and OpenCode model (#1437 / #1438).
+"""agent-defaults — OpenDesign's out-of-the-box agent and its default models (#1437 / #1438).
 
 Runs in the `agent-defaults` initContainer (daemon image, uid 1001, od-data + od-home
 mounted) on EVERY pod start, before the daemon. It never prints or stores a key: the API
@@ -19,12 +19,27 @@ keys arrive as env vars and only their PRESENCE is used.
    The model is written only when an OpenRouter key is configured (an openrouter/… model
    cannot run without one).
 
-2. /app/.od/app-config.json — the server-side default agent every browser starts with.
+2. ~/.pi/agent/settings.json — Pi's startup model (0.5.11; "Default (CLI config)" for Pi).
+   Unpinned, Pi starts on the default its own release carries for the provider, which
+   changes between Pi releases; the pin keeps the model this platform validated.
+   Pi keeps its own keys in the same file, so ownership is per key, not per file: the
+   pair defaultProvider + defaultModel is chart-managed only while
+     * both keys are absent, or
+     * both still hold exactly what this script wrote last time (state "piDefault").
+   Anything else is the tenant's (or Pi's own /model choice) and is never touched; every
+   other key in the file is always kept. The pin is written only when the key its provider
+   needs is configured (an openrouter/… model cannot run without an OpenRouter key); when
+   that key is cleared again, a pin this script wrote is removed.
+
+3. /app/.od/app-config.json — the server-side default agent every browser starts with.
    Desired agent: agentDefaults.defaultAgent, or for "auto": claude when Claude can run
-   (ANTHROPIC_API_KEY set, or a `claude login` on od-home), else opencode when an
-   OpenRouter key is set, else nothing is changed (claude + the /console/ login is then
-   the only way in anyway) — except when this script itself had set opencode earlier and the
-   OpenRouter key is gone: then claude (the upstream default) is put back (AI-OD-004-1).
+   (ANTHROPIC_API_KEY set, or a `claude login` on od-home), else pi when Pi can run (an
+   OpenRouter key is set, or a Pi login exists on od-home), else nothing is changed
+   (claude + the /console/ login is then the only way in anyway) — except when this
+   script itself had set pi or opencode earlier and nothing can run it any more: then
+   claude (the upstream default) is put back (AI-OD-004-1).
+   Up to 0.5.10 "auto" chose opencode where it now chooses pi. A default this script set
+   to opencode follows to pi on the next start; an opencode the tenant picked is kept.
    agentId is replaced only when it is
      * missing / null (fresh instance: also marks onboarding done, so the first page is
        the design home instead of upstream's cloud sign-up),
@@ -32,7 +47,8 @@ keys arrive as env vars and only their PRESENCE is used.
      * "claude" while Claude cannot run (the upstream default that failed every run), or
      * still the value this script set last time (the tenant has not picked another
        agent since — so adding an Anthropic key later switches the default to Claude).
-   Any other choice of the tenant is kept.
+   Any other choice of the tenant is kept, even if it matches today's default.
+   Only writing agentId establishes ownership. An unchanged chart choice stays managed.
 
 State (no secrets): /app/.od/.woow-agent-defaults.json. Best effort: every failure is
 logged and the script exits 0 — a cosmetic default must never block the daemon.
@@ -52,9 +68,14 @@ OC_DIR = os.path.join(HOME, ".config", "opencode")
 OC_FILE = os.path.join(OC_DIR, "opencode.jsonc")
 OC_OTHERS = [os.path.join(OC_DIR, n) for n in ("opencode.json", "config.json")]
 SCHEMA = "https://opencode.ai/config.json"
+PI_DIR = os.path.join(HOME, ".pi", "agent")
+PI_SETTINGS = os.path.join(PI_DIR, "settings.json")
+PI_AUTH = os.path.join(PI_DIR, "auth.json")
+PI_KEYS = ("defaultProvider", "defaultModel")
 
 DEFAULT_AGENT = os.environ.get("OD_DEFAULT_AGENT", "auto").strip()
 OPENCODE_MODEL = os.environ.get("OD_OPENCODE_MODEL", "").strip()
+PI_MODEL = os.environ.get("OD_PI_MODEL", "").strip()
 HAS_ANTHROPIC = bool(os.environ.get("ANTHROPIC_API_KEY", "").strip())
 HAS_OPENROUTER = bool(os.environ.get("OPENROUTER_API_KEY", "").strip())
 
@@ -75,14 +96,14 @@ def read_bytes(path):
         return None
 
 
-def write_atomic(path, data):
+def write_atomic(path, data, mode=0o644):
     d = os.path.dirname(path)
     os.makedirs(d, exist_ok=True)
     fd, tmp = tempfile.mkstemp(prefix=".woow-", dir=d)
     try:
         with os.fdopen(fd, "wb") as f:
             f.write(data)
-        os.chmod(tmp, 0o644)
+        os.chmod(tmp, mode)
         os.replace(tmp, path)
     except BaseException:
         try:
@@ -150,6 +171,76 @@ def claude_can_run():
     return os.path.isfile(os.path.join(HOME, ".claude", ".credentials.json"))
 
 
+def pi_can_run():
+    if HAS_OPENROUTER:
+        return True
+    # A Pi login (`pi` → /login, or Agent Connect) stores its credential here. Pi itself
+    # creates the file as {} on first start, so only a non-empty object counts.
+    raw = read_bytes(PI_AUTH)
+    if raw is None:
+        return False
+    try:
+        v = json.loads(raw.decode("utf-8"))
+    except Exception:
+        return False
+    return isinstance(v, dict) and len(v) > 0
+
+
+def pi_pin():
+    """The defaultProvider/defaultModel pair to pin, or None when there is nothing to pin."""
+    provider, sep, model = PI_MODEL.partition("/")
+    if not sep or not provider or not model:
+        return None
+    # Only these two keys are visible here. For any other provider the value is an
+    # explicit operator choice and is written as is.
+    key_present = {"openrouter": HAS_OPENROUTER, "anthropic": HAS_ANTHROPIC}.get(provider, True)
+    if not key_present:
+        return None
+    return {"defaultProvider": provider, "defaultModel": model}
+
+
+def pi_settings(state):
+    want = pi_pin()
+    last = state.get("piDefault")
+    if not isinstance(last, dict):
+        last = None
+    raw = read_bytes(PI_SETTINGS)
+    if raw is None:
+        cfg, mode = {}, 0o644
+    else:
+        try:
+            cfg = json.loads(raw.decode("utf-8"))
+        except Exception:
+            cfg = None
+        if not isinstance(cfg, dict):
+            log("Pi settings.json is not a JSON object — left alone")
+            state.pop("piDefault", None)
+            return
+        mode = os.stat(PI_SETTINGS).st_mode & 0o777
+    current = {k: cfg[k] for k in PI_KEYS if k in cfg}
+    if current and current != last:
+        log("Pi default model set by the tenant — left alone")
+        state.pop("piDefault", None)
+        return
+    # From here on the pair is absent, or exactly what this script wrote last time.
+    if want is None:
+        if current:
+            for k in PI_KEYS:
+                del cfg[k]
+            write_atomic(PI_SETTINGS, (json.dumps(cfg, indent=2, ensure_ascii=False) + "\n").encode("utf-8"), mode)
+            log("Pi settings.json → default model unpinned (its provider key is not set)")
+        state.pop("piDefault", None)
+        return
+    if current != want:
+        cfg.update(want)
+        # Pi keeps ~/.pi and ~/.pi/agent private (0700); match that when this script is first.
+        for d in (os.path.dirname(PI_DIR), PI_DIR):
+            os.makedirs(d, mode=0o700, exist_ok=True)
+        write_atomic(PI_SETTINGS, (json.dumps(cfg, indent=2, ensure_ascii=False) + "\n").encode("utf-8"), mode)
+        log("Pi settings.json → default model %s/%s" % (want["defaultProvider"], want["defaultModel"]))
+    state["piDefault"] = want
+
+
 def opencode_config(state):
     current = read_bytes(OC_FILE)
     other_model = False
@@ -184,17 +275,18 @@ def app_config(state):
     if DEFAULT_AGENT in ("", "none", "keep"):
         return
     if DEFAULT_AGENT == "auto":
-        desired = "claude" if claude_can_run() else ("opencode" if HAS_OPENROUTER else None)
+        desired = "claude" if claude_can_run() else ("pi" if pi_can_run() else None)
     else:
         desired = DEFAULT_AGENT
-    if not desired and state.get("agentId") == "opencode":
-        # 0.5.1 (AI-OD-004-1): the chart itself switched the default to opencode because an
-        # OpenRouter key was set; the key is gone now (cleared), so opencode has nothing to run on.
-        # Put the upstream default back (the rule below only fires while the tenant has not picked
-        # another agent since — state["agentId"] is dropped as soon as they do).
+    if not desired and state.get("agentId") in ("pi", "opencode"):
+        # 0.5.1 (AI-OD-004-1): the chart itself switched the default to pi (opencode up to
+        # 0.5.10) because an OpenRouter key was set; the key is gone now (cleared), so that
+        # agent has nothing to run on. Put the upstream default back (the rule below only
+        # fires while the tenant has not picked another agent since — state["agentId"] is
+        # dropped as soon as they do).
         desired = "claude"
     if not desired:
-        log("no Anthropic / OpenRouter key and no claude login — default agent unchanged")
+        log("no Anthropic / OpenRouter key, no claude login, no Pi login — default agent unchanged")
         return
     raw = read_bytes(APP_CONFIG)
     if raw is None:
@@ -210,14 +302,22 @@ def app_config(state):
             return
         fresh = False
     current = cfg.get("agentId")
+    # A tenant may already have picked today's default (e.g. Pi before the
+    # 0.5.11 upgrade). Forget any stale choice even when no write is needed.
+    managed = current is not None and current == state.get("agentId")
+    if not managed:
+        state.pop("agentId", None)
+    if current == desired:
+        return
+
     reason = None
     if current in (None, ""):
         reason = "unset"
     elif current == "amr":
         reason = "OpenDesign Cloud (not installed)"
-    elif current == "claude" and not claude_can_run() and desired != "claude":
+    elif current == "claude" and not claude_can_run():
         reason = "Claude Code is not signed in"
-    elif current == state.get("agentId") and current != desired:
+    elif managed:
         reason = "chart default, not changed by the tenant"
     if reason:
         cfg["agentId"] = desired
@@ -226,17 +326,14 @@ def app_config(state):
         write_atomic(APP_CONFIG, (json.dumps(cfg, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
         log("default agent %s → %s (%s)" % (current, desired, reason))
         state["agentId"] = desired
-    elif current == desired:
-        state["agentId"] = desired
     else:
         log("default agent %s chosen by the tenant — kept" % current)
-        state.pop("agentId", None)
 
 
 def main():
     state = load_state()
     before = dict(state)
-    for step in (opencode_config, app_config):
+    for step in (opencode_config, pi_settings, app_config):
         try:
             step(state)
         except Exception as exc:  # best effort, never block the daemon

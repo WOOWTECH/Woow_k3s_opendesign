@@ -189,7 +189,20 @@ type: application
 #         runtime contract unchanged, release documentation and CI coverage updated.
 # 0.5.10 — Console terminal iframe respects ttyd's configured base path;
 #          document daemon-owned Omnigent setup separately from the legacy host kit.
-version: 0.5.10
+# 0.5.11 — Pi takes OpenCode's place as the agent the chart picks beside Claude (first step of
+#          retiring OpenCode; it stays installed and selectable). agentDefaults.defaultAgent
+#          `auto`: claude when it can run, else pi when an OpenRouter key is set or a Pi login
+#          exists on od-home (was: opencode with an OpenRouter key). A default the chart itself
+#          had set to opencode moves to pi on the next start; an agent the tenant picked is
+#          kept; `defaultAgent: opencode` restores the old choice per service. New
+#          agentDefaults.piModel (default openrouter/openai/gpt-5-mini, "" = no pin) goes to
+#          ~/.pi/agent/settings.json as defaultProvider + defaultModel: only those two keys,
+#          only while neither the tenant nor Pi's own /model has set them, only when the
+#          provider's key is configured. Unpinned, Pi starts on the default its own release
+#          carries for the provider, and that changes between Pi releases. With default values
+#          the output equals 0.5.10 except the agent-defaults script, its checksum annotation
+#          and OD_PI_MODEL on the agent-defaults init container (the daemon pod rolls once).
+version: 0.5.11
 # appVersion tracks the upstream OpenDesign release (nexu-io/open-design).
 # The platform pins the real image tag@digest via helm_default_values.
 appVersion: "0.24.1"

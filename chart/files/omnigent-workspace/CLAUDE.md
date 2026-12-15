@@ -60,6 +60,6 @@ OpenDesign 伺服器端的 `export`（PDF／PPTX／PNG）在這個環境不能�
 
 - OpenDesign 自己的 agent run 和這個工作階段共用同一個 Claude 登入與額度；平台填的 API Key
   （OpenRouter／Anthropic）這裡也拿得到，費用算在同一把 key 上。
-- 這台機器上的 OpenDesign 預設 agent 可能是 opencode（用 OpenRouter）；從這裡發起的
+- 這台機器上的 OpenDesign 預設 agent 可能是 pi（用 OpenRouter；chart 0.5.10 以前是 opencode）；從這裡發起的
   run 先用 `list_agents` 看哪些 agent 可用，Claude 已登入（或有 Anthropic key）時明確指定
   Claude 的 agent id，否則用 OpenDesign 的預設 agent。
