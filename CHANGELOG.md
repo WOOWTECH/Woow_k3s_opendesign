@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.4.1 — Plugin settings (2026-12-16)
+
+- Sync Chart 0.5.13 with consistent sidebar spacing and Omnigent cards, Terminal controls and account status badges.
+- Size the terminal for touch devices. Keep both images and authentication rules unchanged.
+
 ## 3.4.0 — Plugin navigation (2026-12-15)
 
 - Chart 0.5.12 adds a sidebar and mobile drawer to Terminal, MCP Server, Agent Connect and Omnigent. Keep the current terminal connection open while switching tools.

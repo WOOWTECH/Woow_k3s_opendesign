@@ -3,6 +3,14 @@
 OpenDesign cloud service chart（daemon + console）。per-instance、ClusterIP、雙 RWO PVC、OCI 發布，
 由 paas-operator 部署到 `paas-ws-*` 租戶 namespace。
 
+## 0.5.13 外掛操作
+
+四頁共用 238 px 側欄及行動版選單。Omnigent 沿用原生設定控制項，內容改用與 OD 主題一致的卡片。Agent Connect 依原有授權文字顯示不同狀態，工具可用仍須另行確認帳號授權。
+
+Terminal 可複製選取文字，沒有選取時會複製目前可見的文字。清除按鈕使用 xterm 清除畫面與本機捲動記錄，保留目前輸入列，不送出 shell 指令。剪貼簿需要瀏覽器授權。無法使用全螢幕 API 時，會展開至視窗大小，按 Esc 可還原。
+
+隔離驗收可在已安裝 Playwright 與 Chromium 的環境執行 `node tests/plugin-controls.cjs`。僅使用拋棄式測試環境，設定 `OD_QA_ORIGIN` 為本機連接埠轉送的 http://127.0.0.1 加上埠號，另從測試環境注入 `OD_QA_USER`、`OD_QA_PASSWORD`。測試操作真實終端，使用合成授權資料，並在瀏覽器剪貼簿寫入測試文字。
+
 ## 0.5.12 外掛導覽
 
 Terminal、MCP Server、Agent Connect 與 Omnigent 共用外掛清單和工作區入口。寬度在 800 px 以內時可從選單切換。離開 Terminal 時以新分頁開啟目的地，原分頁保持終端連線。未啟用的服務顯示為停用。
