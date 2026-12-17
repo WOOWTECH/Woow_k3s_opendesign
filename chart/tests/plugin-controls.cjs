@@ -24,6 +24,35 @@ exports.layout = async (page, go) => {
       const first = await item.boundingBox();
       const row = [first.x, first.y, first.height];
       if (!mobile) row.push(first.width);
+      // Match OpenDesign Settings chrome, insets and reading width.
+      assert.deepEqual(row.slice(0,3), [10, 56, mobile ? 44 : 36], id + ' navigation');
+      const surface = page.locator(({paseo:'main', mcp:'#app', terminal:'#od-terminal-tools',
+        omnigent:'.settings-content'})[id]).first();
+      const frame = await surface.boundingBox();
+      assert.equal(frame.x, mobile ? 0 : 284, id + ' content left');
+      assert.equal(frame.width, mobile ? width : width - 296, id + ' content width');
+      assert.equal(frame.y, mobile ? 130 : 56, id + ' content top');
+      if (id !== 'terminal') {
+        const firstSection = page.locator(({mcp:'.shell nav', paseo:'.sign-in',
+          omnigent:'[data-testid=omnigent-integration-section]'})[id]);
+        const section = await firstSection.boundingBox();
+        const available = frame.width - (mobile ? 38 : 50);
+        assert.equal(section.width, Math.min(992, available), id + ' column width');
+        assert.equal(section.x, frame.x + (frame.width - section.width) / 2, id + ' centered');
+        if (id === 'mcp') {
+          const rows = await firstSection.locator('a').evaluateAll(links => links.map(a => a.offsetTop));
+          assert.equal(rows.length, 4);
+          assert.equal(new Set(rows).size, 1, 'MCP navigation stays in one row');
+        } else {
+          const field = page.locator(id === 'paseo' ? '#provider' : '[data-testid=omnigent-integration-section] select').first();
+          assert.equal(await field.evaluate(el => el.offsetHeight), 48, id + ' selector height');
+          if (mobile) assert.equal(await field.evaluate(el => getComputedStyle(el).fontSize), '16px');
+        }
+      }
+      if (id === 'paseo') {
+        await page.locator('#accounts-title').evaluate(e => e.scrollIntoView({block:'start'}));
+        assert.equal((await surface.boundingBox()).y, frame.y, 'model settings scroll inside the frame');
+      }
       expected ||= row;
       console.log(id, width, row);
       assert.deepEqual(row, expected, id + ' has the same navigation geometry at ' + width);

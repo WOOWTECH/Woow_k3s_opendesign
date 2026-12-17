@@ -16,9 +16,9 @@ overwrites them. Open the change against the Gitea repository instead.
 |---|---|---|---|
 | `image/` | `woow-paas/paas-odoo-ci` | `open-design/` | `2edce36f631ff5e1c27d39d8fd17819dddf45383` |
 | `console/` | `woow-paas/paas-odoo-ci` | `open-design-console/` | `2edce36f631ff5e1c27d39d8fd17819dddf45383` |
-| `chart/` | `woow-paas/woow-paas-charts` | `charts/open-design/` | `a67166a53aee07845d88ae02d25e417902dde197` |
+| `chart/` | `woow-paas/woow-paas-charts` | `charts/open-design/` | `ea37c0c7bdd036baf4cf2566b8ba9957fd7153d0` |
 
-Chart `0.5.14` / OpenDesign `0.24.1` — synced 2026-12-17 01:58 UTC.
+Chart `0.5.15` / OpenDesign `0.24.1` — synced 2026-12-17 12:34 UTC.
 <!-- END GENERATED -->
 
 ## Previous approved images for 20261215.0913
