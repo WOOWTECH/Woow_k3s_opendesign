@@ -27,10 +27,14 @@
 | Codex | **0.162.1** |
 | Pi | **1.1.0** |
 | OpenCode | **1.18.33** |
-| Agent Connect | **0.3.1**（內建官方 Paseo **0.17.5** runtime，可連官方 Paseo、Woowtech Smart、Apporo Smart） |
-| Chart | **0.5.12** |
+| Agent Connect | **0.3.2**（內建官方 Paseo **0.17.5** runtime，可連官方 Paseo、Woowtech Smart、Apporo Smart） |
+| Chart | **0.5.14** |
 
 Terminal、MCP Server、Agent Connect 和 Omnigent 共用桌面側邊欄及手機選單。從 Terminal 切換外掛時會開啟新分頁，保留原本的終端連線。
+
+Terminal 顯示連線狀態，並提供複製、清除畫面和全螢幕操作。Agent Connect 分別標示工具是否可用與帳號是否已授權。Omnigent 的卡片和側邊欄間距與其他外掛一致。
+
+Agent Connect 0.3.2 支援 Claude Code 授權及 Codex 裝置登入。裝置碼請在 ChatGPT 官方頁面輸入。已設定的帳號須確認後才能重新登入。手機橫向也能使用收合選單。
 
 核心（`image/Dockerfile.core`）最後一步是 build 時的檢查：Claude Code、Codex、Pi 與 OpenCode 版本必須完全相符、
 所有工具都要在 PATH 上，任何一項不符 build 就會失敗，不會產出有問題的 image。

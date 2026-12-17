@@ -58,7 +58,7 @@ def nginx_runtime():
             raise RuntimeError("Install nginx+njs or provide NGINX_ROOTFS; see test-paseo-nginx.md")
         command = [binary]
     modules = Path(os.environ.get("NGINX_MODULE_DIR", str(root / "usr/lib/nginx/modules")))
-    mime = root / "etc/nginx/mime.types"
+    mime = Path(os.environ.get("NGINX_MIME", root / "etc/nginx/mime.types"))
     for required in [modules / "ngx_http_js_module.so", mime]:
         if not required.is_file():
             raise RuntimeError(f"Missing nginx test prerequisite: {required}")
@@ -74,10 +74,10 @@ class NginxStartupTests(unittest.TestCase):
                                  check=True, timeout=10)
         print(version.stderr.strip(), flush=True)
 
-    def render(self, folder, origin, *, enabled=True, guard=True, console=True, mcp=True):
+    def render(self, folder, origin, *, enabled=True, guard=True, console=True, mcp=True, max_failures=10):
         values = {
             "auth": {"existingSecret": "synthetic-fixture"},
-            "authProxy": {"guard": {"enabled": guard}},
+            "authProxy": {"guard": {"enabled": guard, "maxFailures": max_failures}},
             "paseo": {"enabled": enabled, "origin": origin},
             "config": {"allowedOrigins": origin},
             "console": {"enabled": console}, "mcp": {"enabled": mcp},
@@ -186,7 +186,7 @@ class NginxStartupTests(unittest.TestCase):
             with tempfile.TemporaryDirectory(prefix='paseo-proxy-') as tmp:
                 folder = Path(tmp)
                 origin = self.origins['paas']
-                data = self.render(folder, origin)
+                data = self.render(folder, origin, max_failures=1)
                 # Bind the fake app to its own ephemeral port, never an existing app.
                 data['default.conf'] = data['default.conf'].replace(
                     'http://127.0.0.1:7460;', f'http://127.0.0.1:{server.server_port};')
@@ -226,6 +226,17 @@ class NginxStartupTests(unittest.TestCase):
                             self.assertEqual(forwarded['headers']['Origin'], origin)
                             self.assertEqual(forwarded['headers']['X-Remote-User-Id'], 'fixture')
                             self.assertNotIn('Authorization', forwarded['headers'])
+
+                    # With one failure allowed in this fixture, a rejected Basic
+                    # attempt on the bridge must trigger the same guard as the UI.
+                    # Never send either request to the upstream while locked.
+                    before = len(received)
+                    rejected = 'Basic ' + base64.b64encode(b'fixture:invalid').decode()
+                    self.assertEqual(request('GET', '/api/paseo-bridge', {
+                        'Authorization': rejected})[0], 401)
+                    self.assertEqual(request('GET', '/paseo/setup/', {
+                        'Authorization': authorization})[0], 429)
+                    self.assertEqual(len(received), before)
 
                 self.assert_starts(folder, command, exercise)
         finally:

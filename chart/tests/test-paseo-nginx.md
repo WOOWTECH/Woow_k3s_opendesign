@@ -10,7 +10,8 @@ python3 charts/open-design/tests/test-paseo-nginx.py
 For the chart's Alpine image extracted locally, set `NGINX_ROOTFS` to that
 directory. The harness invokes its musl loader directly; Docker, root and chroot
 are unnecessary. Alternatively use `NGINX_BINARY` and `NGINX_MODULE_DIR` for a
-native installation. `HELM_BINARY` can override Helm. Missing prerequisites fail
+native installation. Set `NGINX_MIME` to the matching mime.types when it is
+outside /etc/nginx. `HELM_BINARY` can override Helm. Missing prerequisites fail
 the suite. The suite itself never downloads an image or calls Kubernetes.
 
 The fixtures use synthetic origins: short, a PaaS-shaped long hostname, a
@@ -24,6 +25,8 @@ It checks all four Paseo locations: anonymous requests return 401, writes withou
 Origin and foreign-origin reads return 403 without reaching the fake app, and
 authenticated same-origin requests preserve the path and Origin while stripping
 Authorization and replacing a spoofed user identity with the Basic-auth user.
+A single rejected Basic attempt with a one-failure fixture limit must also
+lock the next setup request, with no upstream traffic.
 
 The negative control changes the rendered bucket size to 64 in temporary test
 data and must reproduce `could not build map_hash`. The positive cases require

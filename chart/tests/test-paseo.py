@@ -162,12 +162,23 @@ class ChartTests(unittest.TestCase):
             for expected in ['auth_basic "Open Design";', 'proxy_pass http://127.0.0.1:7460;',
                              'proxy_set_header Origin $http_origin;', 'proxy_set_header Authorization "";',
                              'if ($od_paseo_origin_ok = 0)', 'proxy_buffering off;',
-                             'access_log off;', 'error_log /dev/null;']:
+                             'access_log /dev/null authguard if=$authguard_watch;',
+                             'error_log /dev/null;']:
                 self.assertIn(expected, block)
+            self.assertEqual(sum(line.strip().startswith("access_log ") for line in block.splitlines()), 1)
         # Existing nginx /healthz remains a local stub, never the app's health endpoint.
         health = conf.split("location = /healthz {", 1)[1].split("}", 1)[0]
         self.assertNotIn("proxy_pass", health)
         self.assertIn('return 200 "ok\\n";', health)
+
+    def test_guard_off_still_suppresses_paseo_logs(self):
+        docs = documents(render(**ON, **{"authProxy.guard.enabled": False}))
+        conf = docs[("ConfigMap", "fixture-open-design-authproxy")]["data"]["default.conf"]
+        self.assertNotIn("$authguard_watch", conf)
+        for route in ["= /paseo/setup", "= /paseo/setup/", "^~ /paseo/assets/", "= /api/paseo-bridge"]:
+            block = conf.split("location " + route + " {", 1)[1].split("\n  }", 1)[0]
+            self.assertIn("access_log off;", block)
+            self.assertIn("error_log /dev/null;", block)
 
     def test_invalid_deployment_contracts_fail_closed(self):
         cases = [

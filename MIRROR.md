@@ -14,14 +14,14 @@ overwrites them. Open the change against the Gitea repository instead.
 <!-- BEGIN GENERATED: scripts/sync-from-gitea.sh -->
 | Mirror path | Source repository | Source path | Commit |
 |---|---|---|---|
-| `image/` | `woow-paas/paas-odoo-ci` | `open-design/` | `c24be050bb38c9e6e20cd03383adbc8411c7ee04` |
-| `console/` | `woow-paas/paas-odoo-ci` | `open-design-console/` | `c24be050bb38c9e6e20cd03383adbc8411c7ee04` |
-| `chart/` | `woow-paas/woow-paas-charts` | `charts/open-design/` | `46ff4a365467cb9a8ba5dc3fa9f37ea9764d9f73` |
+| `image/` | `woow-paas/paas-odoo-ci` | `open-design/` | `2edce36f631ff5e1c27d39d8fd17819dddf45383` |
+| `console/` | `woow-paas/paas-odoo-ci` | `open-design-console/` | `2edce36f631ff5e1c27d39d8fd17819dddf45383` |
+| `chart/` | `woow-paas/woow-paas-charts` | `charts/open-design/` | `a67166a53aee07845d88ae02d25e417902dde197` |
 
-Chart `0.5.12` / OpenDesign `0.24.1` — synced 2026-12-15 14:33 UTC.
+Chart `0.5.14` / OpenDesign `0.24.1` — synced 2026-12-17 01:58 UTC.
 <!-- END GENERATED -->
 
-## Approved images for 20261215.0913
+## Previous approved images for 20261215.0913
 
 Factory build `60138` used [`woow-od-v0.24.1-w2.13`](image/od-source.env)
 at `359b82a05fad7864c49f7ef8540919a2bf8a70da`. After approval on
@@ -34,8 +34,10 @@ the public GHCR copy of the core.
 | PaaS shell · `open-design:20261215.0913` | `sha256:8d3a2b1eb4ff40cc0b62b61e7e7956129dfea1841f358a754abda2a07ce9e2ff` |
 
 The [vendored manifest](image/paseo-runtime/SOURCE.json) and
-[package](image/paseo-runtime/package.json) identify Agent Connect **0.3.1**.
-The factory image guide still describes 0.3.0 in its Paseo packaging section.
+[package](image/paseo-runtime/package.json) identify Agent Connect **0.3.2**.
+Factory build `61324` used the same core digest as the previous release.
+Its PaaS shell contains the new login flow. Production promotion is tracked
+separately in the factory under issue #1014. A mirror sync does not deploy a tenant.
 
 ## What each directory is
 
