@@ -28,7 +28,7 @@
 | Pi | **1.1.0** |
 | OpenCode | **1.18.33** |
 | Agent Connect | **0.3.2**（內建官方 Paseo **0.17.5** runtime，可連官方 Paseo、Woowtech Smart、Apporo Smart） |
-| Chart | **0.5.14** |
+| Chart | **0.5.15** |
 
 Terminal、MCP Server、Agent Connect 和 Omnigent 共用桌面側邊欄及手機選單。從 Terminal 切換外掛時會開啟新分頁，保留原本的終端連線。
 

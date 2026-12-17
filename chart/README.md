@@ -3,6 +3,12 @@
 OpenDesign cloud service chart（daemon + console）。per-instance、ClusterIP、雙 RWO PVC、OCI 發布，
 由 paas-operator 部署到 `paas-ws-*` 租戶 namespace。
 
+## 0.5.15 原生設定頁樣式
+
+四個外掛沿用 OpenDesign 設定頁的欄寬、字型、欄位與操作按鈕。MCP Server 頁首可切換四個分頁。Agent Connect 的登入、服務及模型區依序排列。Omnigent 保留原生設定導覽。Terminal 將工具列留在深色終端區外。窄螢幕可從左上方選單切換外掛。
+
+本次只更新 Chart 內的瀏覽器資源。維持 0.5.14 使用的映像、帳號和儲存設定。可使用 `tests/plugin-controls.cjs` 對隔離實例驗證版面、帳號狀態與終端互動。
+
 ## 0.5.14 Agent Connect 登入與代理
 
 啟用 `paseo.enabled` 時，設定頁、靜態檔與 bridge 的 Basic 登入失敗會計入既有的 authguard。這些路徑的請求與上游錯誤仍不寫入日誌。關閉 guard 時沿用原有的日誌設定。

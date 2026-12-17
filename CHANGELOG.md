@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.5.1 — Settings layout (2026-12-17)
+
+- Sync Chart 0.5.15. Match the sidebar, forms, fields and controls in Terminal, MCP Server, Agent Connect and Omnigent with OpenDesign Settings.
+- Keep the current daemon and console images. Retain mobile navigation and the embedded terminal expansion fallback.
+
 ## 3.5.0 — Guided CLI login (2026-12-17)
 
 - Mirror the Agent Connect 0.3.2 release in the daemon image, including the separate npm lock and both runtime dependency updates.
