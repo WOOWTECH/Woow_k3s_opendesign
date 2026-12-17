@@ -48,8 +48,13 @@ auth_basic "Open Design";
 auth_basic_user_file /etc/nginx/auth/.htpasswd;
 {{ include "woow.authguard.verified" . }}
 if ($od_paseo_origin_ok = 0) { return 403; }
-# No request URLs in upstream error logs; runtime owns sanitized diagnostics.
+# A location-level "access_log off" also disables the inherited njs counter.
+# Keep only its discard sink, never the main log or request URLs.
+{{- if include "woow.authguard.enabled" . }}
+access_log /dev/null authguard if=$authguard_watch;
+{{- else }}
 access_log off;
+{{- end }}
 error_log /dev/null;
 client_max_body_size 1m;
 proxy_pass http://127.0.0.1:7460;

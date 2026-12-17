@@ -3,6 +3,14 @@
 OpenDesign cloud service chart（daemon + console）。per-instance、ClusterIP、雙 RWO PVC、OCI 發布，
 由 paas-operator 部署到 `paas-ws-*` 租戶 namespace。
 
+## 0.5.14 Agent Connect 登入與代理
+
+啟用 `paseo.enabled` 時，設定頁、靜態檔與 bridge 的 Basic 登入失敗會計入既有的 authguard。這些路徑的請求與上游錯誤仍不寫入日誌。關閉 guard 時沿用原有的日誌設定。
+
+四頁共用側欄，在窄螢幕或手機橫放時改用可收合選單。觸控操作保留安全區與較大的按鈕。Agent Connect 的帳號狀態標籤適用新版登入卡。Claude Code 與 Codex CLI 快速登入卡由包含 [Agent Connect v0.3.2](https://github.com/WOOWTECH/opendesign-paseo-plugin/releases/tag/v0.3.2) 的 PaaS 映像提供。正式來源提交為 `b49e27deb69b7c953c5867a4de91dd7f49310a93`，Paseo runtime 為 `0.17.5-r2-17794edecfc3`。請在平台另行釘選已核可的映像 tag 與 digest，確認 `paseo.origin` 或 `config.allowedOrigins` 對應使用者實際開啟的 HTTPS 來源。升級 Chart 不會安裝或下載外掛。
+
+登入頁沿用 `/paseo/setup/`、同源資產與 `/api/paseo-bridge`。Claude 授權碼僅在官方要求時回填。Codex 裝置碼只在官方網站輸入。已有設定的帳號須確認後才重新登入。帳號設定由工作區共用，授權狀態與實際模型對話請分別驗證。
+
 ## 0.5.13 外掛操作
 
 四頁共用 238 px 側欄及行動版選單。Omnigent 沿用原生設定控制項，內容改用與 OD 主題一致的卡片。Agent Connect 依原有授權文字顯示不同狀態，工具可用仍須另行確認帳號授權。

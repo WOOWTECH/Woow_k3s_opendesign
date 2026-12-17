@@ -204,7 +204,8 @@ type: application
 #          and OD_PI_MODEL on the agent-defaults init container (the daemon pod rolls once).
 # 0.5.12 = shared navigation for native OpenDesign plugin pages.
 # 0.5.13 = aligned plugin rail, Omnigent card, account labels and ttyd tools.
-version: 0.5.13
+# 0.5.14 = count failed Basic logins on Agent Connect routes without logging requests.
+version: 0.5.14
 # appVersion tracks the upstream OpenDesign release (nexu-io/open-design).
 # The platform pins the real image tag@digest via helm_default_values.
 appVersion: "0.24.1"

@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.5.0 — Guided CLI login (2026-12-17)
+
+- Mirror the Agent Connect 0.3.2 release in the daemon image, including the separate npm lock and both runtime dependency updates.
+- Sync Chart 0.5.14 with responsive plugin navigation, landscape touch controls and Basic authentication failure accounting for Agent Connect.
+
 ## 3.4.1 — Plugin settings (2026-12-16)
 
 - Sync Chart 0.5.13 with consistent sidebar spacing and Omnigent cards, Terminal controls and account status badges.

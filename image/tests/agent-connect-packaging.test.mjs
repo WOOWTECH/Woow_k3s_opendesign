@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {validateAction} from '../paseo-runtime/host/security.mjs';
 
 const dockerfile = fs.readFileSync(new URL('../Dockerfile', import.meta.url), 'utf8');
 const preparer = fs.readFileSync(new URL('../paseo-runtime/scripts/prepare-managed-runtime.mjs', import.meta.url), 'utf8');
@@ -31,4 +32,17 @@ test('Agent Connect launcher metadata invalidates the prior manifest version', (
   const bundledVerification = 'verifyBundledInstallation("/app/plugins/_official/woow/woow-paseo", process.cwd())';
   assert.ok(dockerfile.includes(launcherCopy), 'candidate launcher metadata is copied over the pinned core bundle');
   assert.ok(dockerfile.indexOf(launcherCopy) < dockerfile.indexOf(bundledVerification), 'launcher metadata copy precedes bundled verification');
+});
+
+test('Agent Connect ships guided login and protects configured accounts', () => {
+  const setup = fs.readFileSync(new URL('../paseo-runtime/ui/setup.html', import.meta.url), 'utf8');
+  for (const id of ['login-claude', 'login-codex', 'login-reauth', 'login-copy', 'login-code-input', 'login-cancel']) {
+    assert.ok(setup.includes(`id="${id}"`), id);
+  }
+  const login = {action: 'login', step: 'start', confirmReauth: true};
+  for (const provider of ['claude', 'codex']) {
+    assert.doesNotThrow(() => validateAction({...login, provider}));
+    assert.throws(() => validateAction({...login, provider, step: 'status'}), {code: 'INVALID_BODY'});
+  }
+  assert.throws(() => validateAction({action: 'login', provider: 'codex', step: 'complete', code: 'TEST-ONLY'}), {code: 'INVALID_BODY'});
 });

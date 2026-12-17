@@ -11,13 +11,15 @@ reviewed sources from the internal Gitea (`git-prod.woowtech.io`).
 
 | Directory | Contents |
 |---|---|
-| [`image/`](image/) | OpenDesign daemon image — the PaaS shell on `open-design-core` (built from the Woow fork `woow-od-v0.24.1-w2.13`, OpenDesign **0.24.1**) + Claude Code **2.1.296**, Codex **0.162.1**, Pi **1.1.0**, OpenCode **1.18.33**, Omnigent **0.16.0**, with build-time version contracts; Agent Connect **0.3.1** with the managed official Paseo **0.17.5** runtime built in |
+| [`image/`](image/) | OpenDesign daemon image — the PaaS shell on `open-design-core` (built from the Woow fork `woow-od-v0.24.1-w2.13`, OpenDesign **0.24.1**) + Claude Code **2.1.296**, Codex **0.162.1**, Pi **1.1.0**, OpenCode **1.18.33**, Omnigent **0.16.0**, with build-time version contracts; Agent Connect **0.3.2** with the managed official Paseo **0.17.5** runtime built in |
 | [`console/`](console/) | Console image — ttyd web terminal + Flask dashboard |
-| [`chart/`](chart/) | Per-tenant Helm chart **0.5.13** installed by the PaaS operator |
+| [`chart/`](chart/) | Per-tenant Helm chart **0.5.14** installed by the PaaS operator |
 
 Terminal, MCP Server, Agent Connect and Omnigent share a sidebar on desktop and a menu on mobile. Links from Terminal open in a new tab to keep the shell connected.
 
 Terminal shows connection status and adds copy, clear and fullscreen controls. Agent Connect distinguishes account authorization from tool availability. Omnigent uses the same card and sidebar spacing as the other plugins.
+
+Agent Connect 0.3.2 guides Claude Code authorization and Codex device login. Enter device codes on ChatGPT. Confirm before replacing an existing account. The mobile menu also works on landscape phones.
 
 Source commits for each directory are recorded in [MIRROR.md](MIRROR.md).
 

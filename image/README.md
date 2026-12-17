@@ -295,12 +295,14 @@ Gitea 現有 `build` job 的 `needs: [gate]` 保留，避免無關 issue comment
 
 The w2.13 fork compiles the native Paseo launcher and atomic MCP server API into
 `open-design-core`. This tree vendors the published `opendesign-paseo-plugin`
-v0.3.0 release (Agent Connect on Paseo 0.17.5) from merged commit
-`fa9e28bc785f11f24563b2740c3ae65f42d65210`. PaaS copies the release's npm archive
+v0.3.2 release (Agent Connect on Paseo 0.17.5) from merged commit
+`b49e27deb69b7c953c5867a4de91dd7f49310a93`. PaaS copies the release's npm archive
 plus its exact root lockfile under `paseo-runtime/`; `SOURCE.json` records the
 commit, archive digest and every vendored file digest, and is written by
-`scripts/sync-open-design-paseo.py 0.3.0`. The release keeps the managed-runtime
-behavior from #448 and adds Agent Connect. Run
+`scripts/sync-open-design-paseo.py 0.3.2`. The release keeps the managed-runtime
+behavior from #448 and adds guided Claude Code authorization and Codex device
+sign-in. Existing accounts require confirmation before reauthorization. Users
+enter Codex device codes on the official ChatGPT page only. Run
 `python3 scripts/verify-open-design-paseo.py` from the repository root to verify
 the vendored source, and add `--release` (needs network) to also compare it with
 the published GitHub release.

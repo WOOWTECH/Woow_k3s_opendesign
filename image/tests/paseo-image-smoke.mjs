@@ -30,7 +30,22 @@ try {
   const url = `http://127.0.0.1:${server.address().port}`;
   const setup = await fetch(`${url}/paseo/setup/`);
   assert.equal(setup.status, 200);
-  assert.match(await setup.text(), /Paseo/);
+  const html = await setup.text();
+  assert.match(html, /Paseo/);
+  assert.match(setup.headers.get('cache-control'), /no-store/);
+  for (const id of ['login-claude', 'login-codex', 'login-reauth']) {
+    assert.ok(html.includes(`id="${id}"`), id);
+  }
+  // Device codes belong on the provider's page. Never invoke either CLI here.
+  for (const [provider, code] of [['codex', 'TEST-ONLY'], ['claude', 'invalid code']]) {
+    const invalid = await fetch(`${url}/api/paseo-bridge`, {
+      method: 'POST', headers: {Origin: origin, 'Content-Type': 'application/json'},
+      body: JSON.stringify({action: 'login', provider, step: 'complete', code}),
+    });
+    assert.equal(invalid.status, 400);
+    assert.match(invalid.headers.get('cache-control'), /no-store/);
+    assert.equal((await invalid.json()).error.code, 'INVALID_BODY');
+  }
   const denied = await fetch(`${url}/api/paseo-bridge`, {
     method: 'POST', headers: {Origin: 'https://untrusted.example.invalid', 'Content-Type': 'application/json'},
     body: JSON.stringify({action: 'status'}),
